@@ -167,18 +167,30 @@ if [[ "$TARGET_VERSION" != "$CURRENT_VERSION" ]]; then
     exit 1
   fi
 
-  log_info "Bumping version from $CURRENT_VERSION to $TARGET_VERSION in manifest.json..."
+  log_info "Bumping version from $CURRENT_VERSION to $TARGET_VERSION in manifest.json and ota-spec.json..."
   
   if command -v jq &>/dev/null; then
     tmp_manifest=$(mktemp)
     jq --arg v "$TARGET_VERSION" '.version = $v' "$MANIFEST_FILE" > "$tmp_manifest"
     mv "$tmp_manifest" "$MANIFEST_FILE"
+    if [[ -f "$REPO_ROOT/ota-spec.json" ]]; then
+      tmp_ota=$(mktemp)
+      jq --arg v "$TARGET_VERSION" '.version = $v' "$REPO_ROOT/ota-spec.json" > "$tmp_ota"
+      mv "$tmp_ota" "$REPO_ROOT/ota-spec.json"
+    fi
   else
     sed -i.bak -E "s/(\"version\"[[:space:]]*:[[:space:]]*)\"[^\"]*\"/\1\"$TARGET_VERSION\"/" "$MANIFEST_FILE"
     rm -f "${MANIFEST_FILE}.bak"
+    if [[ -f "$REPO_ROOT/ota-spec.json" ]]; then
+      sed -i.bak -E "s/(\"version\"[[:space:]]*:[[:space:]]*)\"[^\"]*\"/\1\"$TARGET_VERSION\"/" "$REPO_ROOT/ota-spec.json"
+      rm -f "$REPO_ROOT/ota-spec.json.bak"
+    fi
   fi
 
   git add "$MANIFEST_FILE"
+  if [[ -f "$REPO_ROOT/ota-spec.json" ]]; then
+    git add "$REPO_ROOT/ota-spec.json"
+  fi
   git commit -m "chore(release): bump version to $TARGET_VERSION"
   log_info "Pushing version bump to remote..."
   git push origin HEAD
@@ -200,6 +212,8 @@ zip -q -r "$ZIP_PATH" . \
   -x "dist/*" \
   -x "build/*" \
   -x "scripts/*" \
+  -x "test/*" \
+  -x ".github/*" \
   -x ".vscode/*" \
   -x ".idea/*" \
   -x "index.html"

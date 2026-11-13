@@ -25,4 +25,22 @@ window.addEventListener('message', (event) => {
   getSpec().then(postSpecToWindow);
 });
 
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === 'cfc-flow-spec-update' && message.spec) {
+    cachedSpec = message.spec;
+    postSpecToWindow(message.spec);
+  }
+});
+
+// Auto-recover from /unsupported-country if FlowPass is active
+if (typeof location !== 'undefined' && location.pathname.includes('/unsupported-country')) {
+  getSpec().then((spec) => {
+    if (spec) {
+      const cleanPath = location.pathname.replace(/\/unsupported-country\/?$/, '') || '/';
+      const targetUrl = location.origin + cleanPath + location.search + location.hash;
+      location.replace(targetUrl);
+    }
+  }).catch(() => {});
+}
+
 getSpec().then(postSpecToWindow);

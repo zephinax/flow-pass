@@ -18,23 +18,32 @@
   <header class="app-header">
     <div class="brand-wrap">
       <div class="brand-icon-box">
-        <img class="brand-icon" src="assets/icon.png" alt="FlowPass" width="24" height="27">
+        <img class="brand-icon" src="assets/icon.png" alt="FlowPass" width="24" height="27" draggable="false">
       </div>
       <div class="brand-text">
         <div class="brand-title-row">
-          <img class="brand-logotype" src="assets/logo-type.png" alt="FlowPass" height="19">
-          <span class="version-badge">v1.2.0</span>
+          <img class="brand-logotype" src="assets/logo-type.png" alt="FlowPass" height="19" draggable="false">
+          <span class="version-badge">v1.3.0</span>
+          <span id="ota-badge" class="ota-badge" hidden>UPDATE</span>
         </div>
         <span class="brand-caption">Autonomous Flow Controller</span>
       </div>
     </div>
-    <a href="info.html" target="_blank" rel="noopener noreferrer" class="icon-link-btn" title="Documentation & Guide" aria-label="Documentation and Guide">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"></circle>
-        <path d="M12 16v-4"></path>
-        <path d="M12 8h.01"></path>
-      </svg>
-    </a>
+    <div class="header-actions">
+      <button id="ota-btn" class="icon-link-btn ota-header-btn" type="button" title="Check for OTA updates" aria-label="Check for OTA updates">
+        <svg class="ota-sync-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path>
+        </svg>
+        <span id="ota-indicator" class="ota-btn-indicator" hidden></span>
+      </button>
+      <a href="info.html" target="_blank" rel="noopener noreferrer" class="icon-link-btn" title="Documentation & Guide" aria-label="Documentation and Guide">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M12 16v-4"></path>
+          <path d="M12 8h.01"></path>
+        </svg>
+      </a>
+    </div>
   </header>
 
   <!-- Hero Status Card -->
@@ -91,14 +100,36 @@
       </div>
       <div class="matrix-item">
         <span class="matrix-label">OPERATION</span>
-        <div class="matrix-value">In-Memory XHR</div>
+        <div class="matrix-value">In-Memory RPC</div>
       </div>
       <div class="matrix-item">
         <span class="matrix-label">INTERCEPTOR</span>
         <div id="interceptor-state" class="matrix-value info-val--idle">Ready</div>
       </div>
     </div>
+    <!-- OTA Specification Status Bar -->
+    <div class="matrix-ota-bar">
+      <div class="ota-status-info">
+        <span id="ota-beacon" class="ota-beacon ota-beacon--synced"></span>
+        <span id="ota-status-text" class="ota-status-text">OTA Spec: Synced (v1)</span>
+      </div>
+      <span class="ota-status-tag">Live</span>
+    </div>
   </section>
+
+  <!-- OTA Release Notification Banner (Conditional) -->
+  <div id="ota-alert" class="ota-alert" hidden>
+    <div class="ota-alert-body">
+      <span class="ota-alert-pulse" aria-hidden="true"></span>
+      <div class="ota-alert-text">
+        <span id="ota-alert-title" class="ota-alert-title">Update Available</span>
+        <span id="ota-alert-desc" class="ota-alert-desc">New version ready with updated Flow support.</span>
+      </div>
+    </div>
+    <a id="ota-alert-btn" class="ota-alert-btn" href="https://github.com/zephinax/flowpass/releases/latest" target="_blank" rel="noopener noreferrer">
+      Get
+    </a>
+  </div>
 
   <!-- Action Controls -->
   <div class="actions-group">

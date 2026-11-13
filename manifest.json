@@ -1,16 +1,20 @@
 {
   "manifest_version": 3,
   "name": "FlowPass",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minimum_chrome_version": "111",
   "description": "Seamlessly access Google Flow from anywhere without changing your account region.",
   "homepage_url": "https://zephinax.com",
   "permissions": [
     "scripting",
-    "tabs"
+    "tabs",
+    "storage",
+    "alarms"
   ],
   "host_permissions": [
-    "https://flow.google.com/*"
+    "https://flow.google.com/*",
+    "https://raw.githubusercontent.com/zephinax/flowpass/*",
+    "https://api.github.com/repos/zephinax/flowpass/*"
   ],
   "background": {
     "service_worker": "app.js"

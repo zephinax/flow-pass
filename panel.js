@@ -101,8 +101,97 @@ const errorEl = document.getElementById('error');
 const errorBox = document.getElementById('error-box');
 const reload = document.getElementById('reload');
 const openBtn = document.getElementById('open');
+const otaBadge = document.getElementById('ota-badge');
+const otaBeacon = document.getElementById('ota-beacon');
+const otaStatusText = document.getElementById('ota-status-text');
+const otaBtn = document.getElementById('ota-btn');
+const otaIndicator = document.getElementById('ota-indicator');
+const otaAlert = document.getElementById('ota-alert');
+const otaAlertTitle = document.getElementById('ota-alert-title');
+const otaAlertDesc = document.getElementById('ota-alert-desc');
+const otaAlertBtn = document.getElementById('ota-alert-btn');
 
 let tab;
+
+function renderOtaState(meta, spec) {
+  const specVer = spec?.v || 1;
+  if (!meta) {
+    if (otaStatusText) otaStatusText.textContent = `OTA Spec: Synced (v${specVer})`;
+    if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
+    if (otaIndicator) otaIndicator.hidden = true;
+    return;
+  }
+
+  if (meta.hasNewVersion) {
+    if (otaBadge) otaBadge.hidden = false;
+    if (otaIndicator) otaIndicator.hidden = false;
+    if (otaBtn) otaBtn.title = `FlowPass v${meta.latestVersion} Available — Click to check`;
+    if (otaAlert) {
+      otaAlert.hidden = false;
+      if (otaAlertTitle) otaAlertTitle.textContent = `FlowPass v${meta.latestVersion} Available`;
+      if (otaAlertDesc) otaAlertDesc.textContent = meta.changelog || 'New update ready with updated Flow support.';
+      if (otaAlertBtn && meta.releaseUrl) otaAlertBtn.href = meta.releaseUrl;
+    }
+  } else {
+    if (otaBadge) otaBadge.hidden = true;
+    if (otaIndicator) otaIndicator.hidden = true;
+    if (otaBtn) otaBtn.title = 'Check for OTA updates';
+    if (otaAlert) otaAlert.hidden = true;
+  }
+
+  if (meta.status === 'offline') {
+    if (otaStatusText) otaStatusText.textContent = `Offline (spec v${specVer} active)`;
+    if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
+  } else {
+    if (otaStatusText) otaStatusText.textContent = `OTA Spec: Synced (v${specVer})`;
+    if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
+  }
+}
+
+async function checkOta(force = false) {
+  if (otaBtn) {
+    otaBtn.disabled = true;
+    otaBtn.classList.add('is-syncing');
+    otaBtn.title = 'Checking OTA updates…';
+  }
+  if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--checking';
+  if (otaStatusText) otaStatusText.textContent = 'Checking OTA updates…';
+
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: 'checkOtaUpdate',
+      force: !!force,
+    });
+
+    if (res?.specUpdated) {
+      if (otaStatusText) otaStatusText.textContent = `Spec updated (v${res.specVersion || 2})!`;
+      if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
+      if (tab?.url?.startsWith(FLOW_URL)) {
+        setStatus('reloadTab');
+      }
+    } else if (res?.ok) {
+      renderOtaState(res, res.spec);
+      if (otaStatusText) {
+        otaStatusText.textContent = res.hasNewVersion
+          ? `v${res.latestVersion} Available`
+          : `Up to date (spec v${res.specVersion || 1})`;
+      }
+    } else {
+      if (otaStatusText) otaStatusText.textContent = 'Offline (cached spec active)';
+      if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
+    }
+  } catch {
+    if (otaStatusText) otaStatusText.textContent = 'Offline (cached spec active)';
+    if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
+  } finally {
+    setTimeout(() => {
+      if (otaBtn) {
+        otaBtn.disabled = false;
+        otaBtn.classList.remove('is-syncing');
+      }
+    }, 500);
+  }
+}
 
 function setStatus(stateKey) {
   const s = STATES[stateKey] || STATES.enabled;
@@ -174,6 +263,8 @@ async function init() {
         setStatus('specUnavailable');
       } else if (diag?.state?.startsWith('schema mismatch')) {
         setStatus('schemaMismatch');
+        // Auto-check OTA update when schema mismatch is detected
+        checkOta(true).catch(() => {});
       } else {
         setStatus('reloadTab');
       }
@@ -181,7 +272,20 @@ async function init() {
       setStatus('reloadTab');
     }
   }
+
+  // Load initial OTA sync status
+  try {
+    const otaRes = await chrome.runtime.sendMessage({ type: 'getOtaStatus' });
+    if (otaRes?.ok) {
+      renderOtaState(otaRes.meta, otaRes.spec);
+    }
+  } catch {}
+
   toggle.disabled = false;
+}
+
+if (otaBtn) {
+  otaBtn.onclick = () => checkOta(true);
 }
 
 toggle.addEventListener('click', async () => {

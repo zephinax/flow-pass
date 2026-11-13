@@ -25,7 +25,7 @@
     --gradient-brand: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 42%, #10b981 100%);
     --gradient-text: linear-gradient(135deg, #38bdf8 0%, #22d3ee 45%, #34d399 100%);
     
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --radius-lg: 16px;
     --radius-md: 10px;
     --radius-sm: 6px;
@@ -38,6 +38,8 @@
 
   html {
     color-scheme: dark;
+    background-color: var(--bg-page);
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -53,7 +55,38 @@
     color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
     padding: 32px 16px;
+  }
+
+  /* Chrome & WebKit Smooth Overlay Scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  img, svg {
+    -webkit-user-drag: none;
+    user-drag: none;
+  }
+
+  :focus:not(:focus-visible) {
+    outline: none;
   }
 
   .container {
@@ -92,6 +125,7 @@
     width: 30px;
     height: auto;
     filter: drop-shadow(0 2px 8px rgba(6, 182, 212, 0.45));
+    image-rendering: -webkit-optimize-contrast;
   }
 
   .title-row {
@@ -239,11 +273,11 @@
 <main class="container">
   <header class="header">
     <div class="logo-box">
-      <img class="logo-icon" src="assets/icon.png" alt="FlowPass" width="30" height="34">
+      <img class="logo-icon" src="assets/icon.png" alt="FlowPass" width="30" height="34" draggable="false">
     </div>
     <div class="title-row">
-      <img src="assets/logo-type.png" alt="FlowPass" height="26">
-      <span class="version-tag">v1.2.0</span>
+      <img src="assets/logo-type.png" alt="FlowPass" height="26" draggable="false">
+      <span class="version-tag">v1.3.0</span>
     </div>
     <p class="subtitle">Autonomous client-side region adaptation tool for Google Flow.</p>
   </header>

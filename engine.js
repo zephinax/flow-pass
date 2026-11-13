@@ -42,8 +42,9 @@
   function isBatchexecuteRequest(rawUrl) {
     if (!rawUrl) return false;
     try {
-      const parsedUrl = new URL(rawUrl, (typeof location !== 'undefined' && location.href) || 'https://flow.google.com');
-      if (typeof location !== 'undefined' && parsedUrl.origin !== location.origin) return false;
+      const defaultOrigin = (typeof location !== 'undefined' && location.origin) || spec.origin || 'https://flow.google.com';
+      const parsedUrl = new URL(rawUrl, defaultOrigin);
+      if (parsedUrl.origin !== defaultOrigin) return false;
       if (!parsedUrl.pathname.includes('/data/batchexecute')) return false;
 
       const rpcidsParam = parsedUrl.searchParams.get('rpcids');
@@ -90,7 +91,8 @@
         }
 
         // Expand payload if it was truncated
-        while (payload.length <= currentSpec.flagIndex) {
+        const minLen = Math.max(currentSpec.minLength || 32, currentSpec.flagIndex + 2);
+        while (payload.length < minLen) {
           payload.push(null);
         }
 
@@ -98,7 +100,7 @@
         payload[currentSpec.flagIndex] = true;
 
         // Also ensure age-restriction flag (index 31, field 32) is not false
-        if (payload.length > currentSpec.flagIndex + 1 && payload[currentSpec.flagIndex + 1] === false) {
+        if (payload[currentSpec.flagIndex + 1] === false || payload[currentSpec.flagIndex + 1] === null) {
           payload[currentSpec.flagIndex + 1] = true;
         }
 
@@ -239,6 +241,31 @@
       spec = Object.assign({}, spec, data.spec);
     }
   });
+
+  // 4. Router guard: Prevent client-side redirection to /unsupported-country
+  if (typeof window.history !== 'undefined') {
+    const originalPushState = window.history.pushState;
+    if (typeof originalPushState === 'function') {
+      window.history.pushState = function(state, title, url) {
+        if (typeof url === 'string' && url.includes('/unsupported-country')) {
+          console.info('[FlowPass] Intercepted router navigation to /unsupported-country');
+          return;
+        }
+        return Reflect.apply(originalPushState, this, arguments);
+      };
+    }
+
+    const originalReplaceState = window.history.replaceState;
+    if (typeof originalReplaceState === 'function') {
+      window.history.replaceState = function(state, title, url) {
+        if (typeof url === 'string' && url.includes('/unsupported-country')) {
+          console.info('[FlowPass] Intercepted router replaceState to /unsupported-country');
+          return;
+        }
+        return Reflect.apply(originalReplaceState, this, arguments);
+      };
+    }
+  }
 
   setDiagnostic('armed');
 })();

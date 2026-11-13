@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x, 22.x]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Validate manifest.json syntax
+        run: node -e "JSON.parse(require('fs').readFileSync('manifest.json'))"
+
+      - name: Validate ota-spec.json syntax
+        run: node -e "JSON.parse(require('fs').readFileSync('ota-spec.json'))"
+
+      - name: Check JavaScript syntax
+        run: node -c app.js engine.js link.js stat.js panel.js
+
+      - name: Run Unit Tests
+        run: npm test

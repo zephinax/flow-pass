@@ -43,10 +43,12 @@ FlowPass is a lightweight Chromium extension (Manifest V3) designed to grant acc
 ## Features
 
 - **In-Memory RPC Interception**: Intercepts and adapts batchexecute response payloads on `flow.google.com` before the page router triggers region fallback.
+- **Dynamic OTA Updates**: Over-The-Air engine specification delivery ensures your bypass adapts seamlessly if Google modifies internal protobuf/batchexecute schemas, without requiring extension reinstallation.
 - **One-Click Protection Switch**: Easily arm or disarm the protection engine directly from the extension popup.
 - **Live State HUD**: Displays real-time status across states (`ACTIVE`, `READY`, `ENABLED`, `DISABLED`, `RELOAD`).
+- **Release & Spec Check in Popup**: Integrated 1-click update checker with instant visual beacons in the Obsidian matrix.
 - **Deep Chromium Integration**: Built on standard `chrome.scripting.registerContentScripts` and `MAIN` world script execution.
-- **Ultra Lightweight**: Minimal bundle size (~290 KB), no heavy third-party framework overhead.
+- **Ultra Lightweight**: Minimal bundle size (~290 KB), zero telemetry, no heavy third-party framework overhead.
 
 ---
 

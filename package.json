@@ -1,0 +1,17 @@
+{
+  "name": "flowpass",
+  "version": "1.3.0",
+  "description": "Autonomous client-side region adaptation extension for Google Flow.",
+  "private": true,
+  "scripts": {
+    "test": "node test/engine.test.js"
+  },
+  "keywords": [
+    "flow",
+    "google-flow",
+    "chrome-extension",
+    "manifest-v3"
+  ],
+  "author": "Zephinax",
+  "license": "MIT"
+}
