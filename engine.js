@@ -39,6 +39,29 @@
     }
   }
 
+  function reportEngineError(code, err, context = {}) {
+    if (typeof window === 'undefined' || typeof window.postMessage !== 'function') return;
+    try {
+      const origin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null')
+        ? location.origin
+        : (spec.origin || 'https://flow.google.com');
+      window.postMessage({
+        type: 'cfc-flow-error',
+        error: {
+          source: 'engine',
+          code,
+          message: err?.message || String(err || 'Unknown engine error'),
+          stack: err?.stack || '',
+          context: {
+            specVersion: spec.v ?? 1,
+            rpcids: spec.rpcids,
+            ...context,
+          },
+        },
+      }, origin);
+    } catch {}
+  }
+
   function isBatchexecuteRequest(rawUrl) {
     if (!rawUrl) return false;
     try {
@@ -176,6 +199,7 @@
       } catch (err) {
         console.warn('[FlowPass] Fetch patch failed:', err);
         setDiagnostic('schema mismatch — unchanged');
+        reportEngineError('SCHEMA_MISMATCH', err, { transport: 'fetch' });
       }
 
       return response;
@@ -224,6 +248,7 @@
               console.warn('[FlowPass] XHR patch failed:', err);
               appliedXhrMap.set(this, raw);
               setDiagnostic('schema mismatch — unchanged');
+              reportEngineError('SCHEMA_MISMATCH', err, { transport: 'xhr' });
             }
           }
           return appliedXhrMap.get(this);

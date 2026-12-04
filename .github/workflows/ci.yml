@@ -29,7 +29,7 @@ jobs:
         run: node -e "JSON.parse(require('fs').readFileSync('ota-spec.json'))"
 
       - name: Check JavaScript syntax
-        run: node -c app.js engine.js link.js stat.js panel.js
+        run: node -c app.js engine.js link.js stat.js panel.js error-reporter.js
 
       - name: Run Unit Tests
         run: npm test

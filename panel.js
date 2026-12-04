@@ -104,19 +104,36 @@ const openBtn = document.getElementById('open');
 const otaBadge = document.getElementById('ota-badge');
 const otaBeacon = document.getElementById('ota-beacon');
 const otaStatusText = document.getElementById('ota-status-text');
+const otaStatusPill = document.getElementById('ota-status-pill');
 const otaBtn = document.getElementById('ota-btn');
 const otaIndicator = document.getElementById('ota-indicator');
 const otaAlert = document.getElementById('ota-alert');
 const otaAlertTitle = document.getElementById('ota-alert-title');
 const otaAlertDesc = document.getElementById('ota-alert-desc');
 const otaAlertBtn = document.getElementById('ota-alert-btn');
+const reportBtn = document.getElementById('report-btn');
+const errorIndicator = document.getElementById('error-indicator');
+const errorReportBtn = document.getElementById('error-report-btn');
+const reportDrawer = document.getElementById('report-drawer');
+const reportCloseBtn = document.getElementById('report-close-btn');
+const reportErrorCount = document.getElementById('report-error-count');
+const reportNote = document.getElementById('report-note');
+const submitGithubReport = document.getElementById('submit-github-report');
+const copyDiagnosticsBtn = document.getElementById('copy-diagnostics');
+const clearErrorsBtn = document.getElementById('clear-errors');
+const reportFeedback = document.getElementById('report-feedback');
 
 let tab;
+let latestDiag = null;
+let latestOtaMeta = null;
+let latestSpec = null;
+let latestErrors = [];
 
 function renderOtaState(meta, spec) {
   const specVer = spec?.v || 1;
   if (!meta) {
-    if (otaStatusText) otaStatusText.textContent = `OTA Spec: Synced (v${specVer})`;
+    if (otaStatusText) otaStatusText.textContent = `Spec v${specVer}`;
+    if (otaStatusPill) otaStatusPill.title = `OTA Spec: Synced (v${specVer}) — Click to refresh`;
     if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
     if (otaIndicator) otaIndicator.hidden = true;
     return;
@@ -140,10 +157,12 @@ function renderOtaState(meta, spec) {
   }
 
   if (meta.status === 'offline') {
-    if (otaStatusText) otaStatusText.textContent = `Offline (spec v${specVer} active)`;
+    if (otaStatusText) otaStatusText.textContent = `Offline v${specVer}`;
+    if (otaStatusPill) otaStatusPill.title = `Offline (cached spec v${specVer} active) — Click to retry`;
     if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
   } else {
-    if (otaStatusText) otaStatusText.textContent = `OTA Spec: Synced (v${specVer})`;
+    if (otaStatusText) otaStatusText.textContent = `Spec v${specVer}`;
+    if (otaStatusPill) otaStatusPill.title = `OTA Spec: Synced (v${specVer}) — Click to refresh`;
     if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
   }
 }
@@ -155,7 +174,8 @@ async function checkOta(force = false) {
     otaBtn.title = 'Checking OTA updates…';
   }
   if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--checking';
-  if (otaStatusText) otaStatusText.textContent = 'Checking OTA updates…';
+  if (otaStatusText) otaStatusText.textContent = 'Checking…';
+  if (otaStatusPill) otaStatusPill.title = 'Checking OTA updates…';
 
   try {
     const res = await chrome.runtime.sendMessage({
@@ -163,8 +183,15 @@ async function checkOta(force = false) {
       force: !!force,
     });
 
+    if (res) {
+      latestOtaMeta = res;
+      if (res.spec) latestSpec = res.spec;
+    }
+
     if (res?.specUpdated) {
-      if (otaStatusText) otaStatusText.textContent = `Spec updated (v${res.specVersion || 2})!`;
+      const nextVer = res.specVersion || 2;
+      if (otaStatusText) otaStatusText.textContent = `Spec v${nextVer}`;
+      if (otaStatusPill) otaStatusPill.title = `Spec updated to v${nextVer}!`;
       if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
       if (tab?.url?.startsWith(FLOW_URL)) {
         setStatus('reloadTab');
@@ -173,15 +200,20 @@ async function checkOta(force = false) {
       renderOtaState(res, res.spec);
       if (otaStatusText) {
         otaStatusText.textContent = res.hasNewVersion
-          ? `v${res.latestVersion} Available`
-          : `Up to date (spec v${res.specVersion || 1})`;
+          ? `v${res.latestVersion} Ready`
+          : `Spec v${res.specVersion || 1}`;
       }
     } else {
-      if (otaStatusText) otaStatusText.textContent = 'Offline (cached spec active)';
+      const fallbackVer = res?.specVersion || latestSpec?.v || 1;
+      if (otaStatusText) otaStatusText.textContent = `Offline v${fallbackVer}`;
+      if (otaStatusPill) otaStatusPill.title = 'Offline (cached spec active) — Click to retry';
       if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
+      refreshErrorLogs();
     }
   } catch {
-    if (otaStatusText) otaStatusText.textContent = 'Offline (cached spec active)';
+    const fallbackVer = latestSpec?.v || 1;
+    if (otaStatusText) otaStatusText.textContent = `Offline v${fallbackVer}`;
+    if (otaStatusPill) otaStatusPill.title = 'Offline (cached spec active) — Click to retry';
     if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
   } finally {
     setTimeout(() => {
@@ -236,6 +268,63 @@ function showError(msg) {
   if (errorBox) errorBox.hidden = !msg;
 }
 
+function updateErrorUi(errors) {
+  latestErrors = Array.isArray(errors) ? errors : [];
+  const count = latestErrors.length;
+  if (errorIndicator) errorIndicator.hidden = count === 0;
+  if (clearErrorsBtn) clearErrorsBtn.hidden = count === 0;
+  if (reportErrorCount) {
+    reportErrorCount.textContent = count === 1 ? '1 log' : `${count} logs`;
+    reportErrorCount.classList.toggle('has-errors', count > 0);
+  }
+}
+
+async function refreshErrorLogs() {
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'getErrorLogs' });
+    if (res?.ok) {
+      updateErrorUi(res.errors);
+    }
+  } catch {}
+}
+
+function reportPopupError(code, err) {
+  chrome.runtime.sendMessage({
+    type: 'reportError',
+    error: {
+      source: 'panel',
+      code,
+      message: err?.message || String(err || 'Panel error'),
+      stack: err?.stack || '',
+    },
+  }).then(() => refreshErrorLogs()).catch(() => {});
+}
+
+function setReportDrawerOpen(open) {
+  if (!reportDrawer) return;
+  reportDrawer.hidden = !open;
+  if (reportBtn) reportBtn.setAttribute('aria-expanded', String(!!open));
+  if (open) {
+    refreshErrorLogs();
+    if (reportFeedback) {
+      reportFeedback.textContent = 'Zero telemetry — nothing is sent automatically.';
+    }
+  }
+}
+
+function buildReportData() {
+  const version = chrome.runtime.getManifest?.()?.version || 'unknown';
+  return FlowPassErrorReporter.buildGitHubIssueUrl({
+    version,
+    diagnostic: latestDiag,
+    otaMeta: latestOtaMeta,
+    spec: latestSpec,
+    errors: latestErrors,
+    userAgent: navigator.userAgent,
+    customNote: reportNote?.value || '',
+  });
+}
+
 async function init() {
   showError('');
   const registered = await chrome.scripting.getRegisteredContentScripts({
@@ -253,6 +342,7 @@ async function init() {
   if (isFlowTab && isEnabled) {
     try {
       const diag = await chrome.tabs.sendMessage(tab.id, { type: 'status' });
+      latestDiag = diag || null;
       if (diag?.applied) {
         setStatus('active');
       } else if (diag?.state === 'armed') {
@@ -277,9 +367,13 @@ async function init() {
   try {
     const otaRes = await chrome.runtime.sendMessage({ type: 'getOtaStatus' });
     if (otaRes?.ok) {
+      latestOtaMeta = otaRes.meta;
+      latestSpec = otaRes.spec;
       renderOtaState(otaRes.meta, otaRes.spec);
     }
   } catch {}
+
+  await refreshErrorLogs();
 
   toggle.disabled = false;
 }
@@ -287,6 +381,72 @@ async function init() {
 if (otaBtn) {
   otaBtn.onclick = () => checkOta(true);
 }
+
+if (otaStatusPill) {
+  otaStatusPill.onclick = () => checkOta(true);
+}
+
+if (reportBtn) {
+  reportBtn.onclick = () => setReportDrawerOpen(reportDrawer?.hidden);
+}
+
+if (errorReportBtn) {
+  errorReportBtn.onclick = () => {
+    if (reportNote && !reportNote.value && errorEl?.textContent) {
+      reportNote.value = errorEl.textContent;
+    }
+    setReportDrawerOpen(true);
+  };
+}
+
+if (reportCloseBtn) {
+  reportCloseBtn.onclick = () => setReportDrawerOpen(false);
+}
+
+if (submitGithubReport) {
+  submitGithubReport.onclick = async () => {
+    const report = buildReportData();
+    if (report.truncated && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(report.fullMarkdown);
+        if (reportFeedback) {
+          reportFeedback.textContent = 'Full diagnostics copied to clipboard (URL was shortened).';
+        }
+      } catch {}
+    }
+    chrome.tabs.create({ url: report.url });
+  };
+}
+
+if (copyDiagnosticsBtn) {
+  copyDiagnosticsBtn.onclick = async () => {
+    const report = buildReportData();
+    try {
+      await navigator.clipboard.writeText(`# ${report.title}\n\n${report.fullMarkdown}`);
+      if (reportFeedback) reportFeedback.textContent = 'Sanitized diagnostics copied to clipboard.';
+    } catch {
+      if (reportFeedback) reportFeedback.textContent = 'Could not access clipboard.';
+    }
+  };
+}
+
+if (clearErrorsBtn) {
+  clearErrorsBtn.onclick = async () => {
+    try {
+      await chrome.runtime.sendMessage({ type: 'clearErrorLogs' });
+      updateErrorUi([]);
+      if (reportFeedback) reportFeedback.textContent = 'Local error logs cleared.';
+    } catch {}
+  };
+}
+
+window.addEventListener('error', (event) => {
+  reportPopupError('PANEL_UNCAUGHT_ERROR', event?.error || event?.message);
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  reportPopupError('PANEL_UNHANDLED_REJECTION', event?.reason);
+});
 
 toggle.addEventListener('click', async () => {
   const nextState = toggle.getAttribute('aria-checked') !== 'true';

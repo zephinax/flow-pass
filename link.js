@@ -2,6 +2,7 @@
 
 const SPEC_MESSAGE_TYPE = 'cfc-flow-spec';
 const SPEC_REQUEST_TYPE = 'cfc-flow-spec-request';
+const ERROR_REPORT_TYPE = 'cfc-flow-error';
 let cachedSpec;
 
 async function getSpec() {
@@ -21,8 +22,16 @@ function postSpecToWindow(spec) {
 
 window.addEventListener('message', (event) => {
   if (event.source !== window) return;
-  if (event.data?.type !== SPEC_REQUEST_TYPE) return;
-  getSpec().then(postSpecToWindow);
+  if (event.data?.type === SPEC_REQUEST_TYPE) {
+    getSpec().then(postSpecToWindow);
+    return;
+  }
+  if (event.data?.type === ERROR_REPORT_TYPE && event.data.error) {
+    chrome.runtime.sendMessage({
+      type: 'reportError',
+      error: event.data.error,
+    }).catch(() => {});
+  }
 });
 
 chrome.runtime.onMessage.addListener((message) => {

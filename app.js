@@ -1,7 +1,40 @@
+importScripts('error-reporter.js');
+
 const CURRENT_VERSION = '1.3.0';
 const OTA_SPEC_URL = 'https://raw.githubusercontent.com/zephinax/flowpass/main/ota-spec.json';
 const OTA_ALARM_NAME = 'flowpass-ota-check';
 const OTA_CHECK_INTERVAL_MINS = 360; // 6 hours
+const ERROR_STORAGE_KEY = 'errorLogs';
+
+async function recordError(rawError) {
+  try {
+    const data = await chrome.storage.local.get([ERROR_STORAGE_KEY]);
+    const nextLogs = FlowPassErrorReporter.appendErrorLog(data?.[ERROR_STORAGE_KEY], rawError);
+    await chrome.storage.local.set({ [ERROR_STORAGE_KEY]: nextLogs });
+    return nextLogs;
+  } catch {
+    return [];
+  }
+}
+
+self.addEventListener('error', (event) => {
+  recordError({
+    source: 'background',
+    code: 'UNCAUGHT_ERROR',
+    message: event?.message || 'Uncaught service worker error',
+    stack: event?.error?.stack || '',
+  });
+});
+
+self.addEventListener('unhandledrejection', (event) => {
+  const reason = event?.reason;
+  recordError({
+    source: 'background',
+    code: 'UNHANDLED_REJECTION',
+    message: reason?.message || String(reason || 'Unhandled promise rejection'),
+    stack: reason?.stack || '',
+  });
+});
 
 const registration = {
   id: 'flow-helper',
@@ -141,6 +174,13 @@ async function checkOtaUpdate(force = false) {
     };
   } catch (err) {
     clearTimeout(timeoutId);
+    recordError({
+      source: 'ota',
+      code: 'OTA_FETCH_FAILED',
+      message: err?.message || 'OTA update check failed',
+      stack: err?.stack || '',
+      context: { specVersion: currentSpec.v },
+    });
     const otaMeta = {
       ...(storage.otaMeta || {}),
       lastCheck: now,
@@ -209,18 +249,34 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
+let registering = null;
+
 async function ensureRegistered() {
-  try {
-    const registered = await chrome.scripting.getRegisteredContentScripts({
-      ids: REGISTRATION_IDS,
-    });
-    if (registered.length === 0) {
-      await chrome.scripting.registerContentScripts(REGISTRATIONS);
+  if (registering) return registering;
+  registering = (async () => {
+    try {
+      const registered = await chrome.scripting.getRegisteredContentScripts({
+        ids: REGISTRATION_IDS,
+      });
+      if (registered.length === 0) {
+        await chrome.scripting.registerContentScripts(REGISTRATIONS);
+      }
+      await updateActionBadge(true);
+    } catch (err) {
+      if (!String(err?.message).includes('Duplicate script ID')) {
+        console.error('FlowPass setup failed:', err.message);
+        recordError({
+          source: 'background',
+          code: 'SCRIPT_REGISTRATION_FAILED',
+          message: err?.message || 'Failed to register content script',
+          stack: err?.stack || '',
+        });
+      }
+    } finally {
+      registering = null;
     }
-    await updateActionBadge(registered.length > 0);
-  } catch (err) {
-    console.error('FlowPass setup failed:', err.message);
-  }
+  })();
+  return registering;
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -270,6 +326,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         meta: storage.otaMeta || null,
       });
     })().catch(err => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'reportError' && message.error) {
+    recordError(message.error)
+      .then(errors => sendResponse({ ok: true, count: errors.length }))
+      .catch(err => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === 'getErrorLogs') {
+    chrome.storage.local.get([ERROR_STORAGE_KEY])
+      .then(data => sendResponse({ ok: true, errors: Array.isArray(data?.[ERROR_STORAGE_KEY]) ? data[ERROR_STORAGE_KEY] : [] }))
+      .catch(err => sendResponse({ ok: false, error: err.message, errors: [] }));
+    return true;
+  }
+
+  if (message?.type === 'clearErrorLogs') {
+    chrome.storage.local.remove([ERROR_STORAGE_KEY])
+      .then(() => sendResponse({ ok: true }))
+      .catch(err => sendResponse({ ok: false, error: err.message }));
     return true;
   }
 

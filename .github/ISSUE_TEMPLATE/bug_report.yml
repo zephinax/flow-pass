@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a FlowPass extension bug or Google Flow schema mismatch
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! If you opened this from the FlowPass popup, your sanitized diagnostics are already attached.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened vs. what you expected?
+      placeholder: Describe the issue clearly...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension Version
+      placeholder: e.g. 1.3.0
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & OS
+      placeholder: e.g. Chrome 131 on macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics / Error Logs
+      description: Paste the output from "Copy" in the FlowPass Report drawer (no personal data is included).
+      render: markdown
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open flow.google.com
+        2. ...

@@ -137,4 +137,50 @@ assert.strictEqual(typeof otaSpec.spec.v, 'number', 'Version number must be nume
 
 console.log('  ✔ OTA Specification structure is valid.\n');
 
+// ---------------------------------------------------------------------------
+// 4. GitHub Error Reporter Tests
+// ---------------------------------------------------------------------------
+console.log('▶ Test Suite 4: GitHub Error Reporter');
+const errorReporter = require('../error-reporter.js');
+
+const sanitized = errorReporter.sanitizeText(
+  'Failed at https://flow.google.com/app?authuser=1&token=secret Bearer abc123.xyz user@example.com'
+);
+assert.ok(!sanitized.includes('token=secret'), 'Query strings should be stripped from URLs');
+assert.ok(!sanitized.includes('abc123.xyz'), 'Bearer tokens should be redacted');
+assert.ok(!sanitized.includes('user@example.com'), 'Email addresses should be redacted');
+assert.ok(sanitized.includes('https://flow.google.com/app'), 'Origin and pathname should be preserved');
+
+let logs = [];
+const now = Date.now();
+logs = errorReporter.appendErrorLog(logs, { source: 'engine', code: 'SCHEMA_MISMATCH', message: 'Boom', timestamp: now });
+logs = errorReporter.appendErrorLog(logs, { source: 'engine', code: 'SCHEMA_MISMATCH', message: 'Boom', timestamp: now + 1000 });
+assert.strictEqual(logs.length, 1, 'Duplicate consecutive errors within window should be deduplicated');
+
+for (let i = 0; i < 25; i++) {
+  logs = errorReporter.appendErrorLog(logs, {
+    source: 'ota',
+    code: `ERR_${i}`,
+    message: `Failure ${i}`,
+    timestamp: now + 20000 + i * 15000,
+  });
+}
+assert.strictEqual(logs.length, errorReporter.MAX_STORED_ERRORS, 'Stored error logs should be capped at MAX_STORED_ERRORS');
+
+const report = errorReporter.buildGitHubIssueUrl({
+  version: '1.3.0',
+  diagnostic: { state: 'schema mismatch — unchanged', applied: false },
+  otaMeta: { status: 'synced', specVersion: 1 },
+  spec: otaSpec.spec,
+  errors: logs,
+  userAgent: 'Mozilla/5.0 TestBrowser',
+  customNote: 'Flow stopped working after update',
+});
+assert.ok(report.url.startsWith('https://github.com/zephinax/flowpass/issues/new?'), 'Issue URL should target GitHub new issue endpoint');
+assert.ok(report.url.length <= errorReporter.MAX_ISSUE_URL_LENGTH, 'Issue URL must respect max length limit');
+assert.ok(report.title.includes('Schema mismatch'), 'Schema mismatch diagnostic should produce descriptive title');
+assert.ok(report.fullMarkdown.includes('Flow stopped working after update'), 'Full markdown should include user note');
+
+console.log('  ✔ Sanitization, deduplication, capping, and GitHub issue URL generation passed.\n');
+
 console.log('🎉 ALL UNIT TESTS PASSED SUCCESSFULLY! (100% assertions verified)\n');
