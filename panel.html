@@ -26,7 +26,6 @@
           <span class="version-badge">v1.3.0</span>
           <span id="ota-badge" class="ota-badge" hidden>UPDATE</span>
         </div>
-        <span class="brand-caption">Autonomous Flow Controller</span>
       </div>
     </div>
     <div class="header-actions">
@@ -57,7 +56,6 @@
   <!-- Hero Status Card -->
   <section id="status-card" class="card hero-status-card" data-state="idle">
     <div class="status-top-bar">
-      <span class="status-eyebrow">ENGINE STATE</span>
       <div class="status-pill status-pill--idle">
         <span class="status-ping" aria-hidden="true"></span>
         <span class="status-dot"></span>
@@ -65,54 +63,23 @@
       </div>
     </div>
 
+    <!-- Centered Power Control -->
+    <div class="power-control">
+      <button id="toggle" class="power-btn" role="switch" aria-checked="false" aria-label="Enable Protection Engine" title="Toggle Protection Engine" disabled>
+        <svg class="power-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+          <line x1="12" y1="2" x2="12" y2="12"></line>
+        </svg>
+      </button>
+    </div>
+
     <div class="status-body">
-      <h2 id="status-title" class="status-title">Checking status…</h2>
-      <p id="status-desc" class="status-desc">Connecting to helper script…</p>
+      <h2 id="status-title" class="status-title" aria-live="polite">Checking…</h2>
       
       <!-- Compatibility anchor for legacy scripts -->
       <div id="status" class="legacy-status-anchor" aria-hidden="true">
         <span class="status-dot"></span>
         <span class="status-text"></span>
-      </div>
-    </div>
-
-    <!-- Toggle Island -->
-    <div class="toggle-island">
-      <div class="toggle-info">
-        <span class="toggle-title">Protection Engine</span>
-        <span class="toggle-subtitle">Client-side region bypass</span>
-      </div>
-      <button id="toggle" class="switch" role="switch" aria-checked="false" aria-label="Enable Protection Engine" disabled>
-        <span class="switch-track">
-          <span class="switch-thumb"></span>
-        </span>
-      </button>
-    </div>
-  </section>
-
-  <!-- 2x2 Technical Environment Matrix -->
-  <section class="card matrix-card">
-    <div class="matrix-grid">
-      <div class="matrix-item">
-        <span class="matrix-label">TARGET GATEWAY</span>
-        <div class="matrix-value">
-          <span class="target-beacon"></span>
-          <span class="truncate">flow.google.com</span>
-        </div>
-      </div>
-      <div class="matrix-item">
-        <span class="matrix-label">CORE MODE</span>
-        <div class="matrix-value">
-          <span class="gradient-tag">Autonomous Local</span>
-        </div>
-      </div>
-      <div class="matrix-item">
-        <span class="matrix-label">OPERATION</span>
-        <div class="matrix-value">In-Memory RPC</div>
-      </div>
-      <div class="matrix-item">
-        <span class="matrix-label">INTERCEPTOR</span>
-        <div id="interceptor-state" class="matrix-value info-val--idle">Ready</div>
       </div>
     </div>
   </section>
@@ -145,7 +112,7 @@
       <svg class="btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path>
       </svg>
-      <span>Reload Tab</span>
+      <span id="reload-label">Reload Tab</span>
     </button>
   </div>
 
@@ -169,7 +136,8 @@
       </div>
       <button id="report-close-btn" class="report-close-btn" type="button" aria-label="Close report panel" title="Close">×</button>
     </div>
-    <textarea id="report-note" class="report-note" rows="2" maxlength="1000" placeholder="What happened? (optional — diagnostics are attached automatically)"></textarea>
+    <div id="report-log-preview" class="report-log-preview" hidden></div>
+    <textarea id="report-note" class="report-note" rows="2" maxlength="1000" placeholder="What happened? (optional)"></textarea>
     <div class="report-actions">
       <button id="submit-github-report" class="btn btn-primary report-submit-btn" type="button">
         <span>Open GitHub Issue</span>
@@ -181,7 +149,7 @@
         <span>Clear</span>
       </button>
     </div>
-    <p id="report-feedback" class="report-feedback">Zero telemetry — nothing is sent automatically.</p>
+    <p id="report-feedback" class="report-feedback" aria-live="polite" hidden></p>
   </section>
 
   <!-- Footer -->
@@ -190,7 +158,7 @@
       <svg class="footer-shield" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
       </svg>
-      <span>Local Sandbox • Zero Telemetry</span>
+      <span>Zero Telemetry</span>
     </div>
     <div class="footer-right">
       <button id="ota-status-pill" class="ota-footer-pill" type="button" title="OTA Spec: Synced (v1) — Click to refresh">

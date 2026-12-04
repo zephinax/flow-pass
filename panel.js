@@ -6,83 +6,83 @@ const STATES = {
   active: {
     dot: 'ok',
     badge: 'ACTIVE',
-    title: 'Protection Active',
-    desc: 'Helper is active on this tab — region check patched.',
+    title: 'Flow Unlocked',
+    desc: 'Flow Unlocked',
     interceptor: 'Active & Patched',
     strong: true,
-    text: 'Helper is active on this tab — region check patched.'
+    text: 'Flow Unlocked'
   },
   armed: {
     dot: 'armed',
     badge: 'READY',
-    title: 'Ready & Waiting',
-    desc: 'Armed and waiting for Flow’s config response…',
+    title: 'Flow Unlocked',
+    desc: 'Flow Unlocked',
     interceptor: 'Armed',
     strong: false,
-    text: 'Armed and waiting for Flow’s config response…'
+    text: 'Flow Unlocked'
   },
   enabled: {
     dot: 'ok',
     badge: 'ENABLED',
-    title: 'Protection Enabled',
-    desc: 'Helper is enabled. Open or reload Flow to apply.',
+    title: 'Flow Unlocked',
+    desc: 'Flow Unlocked',
     interceptor: 'Armed',
     strong: true,
-    text: 'Helper is on. Reload your Flow tabs to apply.'
+    text: 'Flow Unlocked'
   },
   disabled: {
     dot: 'idle',
     badge: 'DISABLED',
-    title: 'Protection Off',
-    desc: 'Helper is off. Flow will show unsupported country.',
+    title: 'Flow Locked',
+    desc: 'Flow Locked',
     interceptor: 'Disabled',
     strong: false,
-    text: 'Helper is off. Flow may show the unsupported-country page.'
+    text: 'Flow Locked'
   },
   reloadTab: {
     dot: 'warn',
     badge: 'RELOAD',
-    title: 'Reload Required',
-    desc: 'Reload this Flow tab to activate the helper.',
+    title: 'Flow Unlocked',
+    desc: 'Flow Unlocked',
     interceptor: 'Pending Reload',
     strong: false,
-    text: 'Reload this Flow tab to activate the helper.'
+    text: 'Flow Unlocked'
   },
   saved: {
     dot: 'ok',
     badge: 'SAVED',
-    title: 'Settings Saved',
-    desc: 'Saved. Reload any open Flow tabs to apply.',
+    title: 'Flow Unlocked',
+    desc: 'Flow Unlocked',
     interceptor: 'Armed',
     strong: true,
-    text: 'Saved. Reload any open Flow tabs to apply.'
+    text: 'Flow Unlocked'
   },
   schemaMismatch: {
     dot: 'bad',
     badge: 'UPDATE',
-    title: 'Update Needed',
-    desc: 'Flow config changed — helper needs an update.',
+    title: 'Flow Locked',
+    desc: 'Flow Locked',
     interceptor: 'Schema Mismatch',
     strong: true,
-    text: 'Flow may have changed — the helper needs an update.'
+    text: 'Flow Locked'
   },
   specUnavailable: {
     dot: 'warn',
     badge: 'WARNING',
-    title: 'Check Config',
-    desc: 'Specification check failed. Try reloading tab.',
+    title: 'Flow Locked',
+    desc: 'Flow Locked',
     interceptor: 'Check Failed',
     strong: true,
-    text: 'Couldn’t reach FlowPass server. Check your connection and reload.'
+    text: 'Flow Locked'
   },
   awaitingSpec: {
     dot: 'armed',
     badge: 'STARTING',
-    title: 'Starting Up',
-    desc: 'Initializing local configuration… almost ready.',
+    title: 'Flow Unlocked',
+    desc: 'Flow Unlocked',
     interceptor: 'Initializing',
     strong: false,
-    text: 'Connecting to FlowPass… almost ready.'
+    text: 'Flow Unlocked'
   }
 };
 
@@ -100,6 +100,7 @@ const interceptorState = document.getElementById('interceptor-state');
 const errorEl = document.getElementById('error');
 const errorBox = document.getElementById('error-box');
 const reload = document.getElementById('reload');
+const reloadLabel = document.getElementById('reload-label');
 const openBtn = document.getElementById('open');
 const otaBadge = document.getElementById('ota-badge');
 const otaBeacon = document.getElementById('ota-beacon');
@@ -117,6 +118,7 @@ const errorReportBtn = document.getElementById('error-report-btn');
 const reportDrawer = document.getElementById('report-drawer');
 const reportCloseBtn = document.getElementById('report-close-btn');
 const reportErrorCount = document.getElementById('report-error-count');
+const reportLogPreview = document.getElementById('report-log-preview');
 const reportNote = document.getElementById('report-note');
 const submitGithubReport = document.getElementById('submit-github-report');
 const copyDiagnosticsBtn = document.getElementById('copy-diagnostics');
@@ -225,6 +227,30 @@ async function checkOta(force = false) {
   }
 }
 
+function syncActionButtons(stateKey) {
+  const isFlowTab = tab?.url?.startsWith(FLOW_URL);
+  const needsReload = isFlowTab && ['reloadTab', 'saved', 'schemaMismatch', 'specUnavailable'].includes(stateKey);
+  const isUnsupportedPage = isFlowTab && tab.url.includes(UNSUPPORTED_COUNTRY_PATH);
+
+  if (reload) {
+    reload.hidden = !isFlowTab;
+    reload.classList.toggle('needs-reload', needsReload);
+  }
+  if (openBtn) {
+    openBtn.classList.add('btn-primary');
+    openBtn.classList.remove('btn-secondary');
+  }
+  if (reloadLabel) {
+    if (isUnsupportedPage) {
+      reloadLabel.textContent = 'Fix & Reload';
+    } else if (needsReload) {
+      reloadLabel.textContent = 'Reload Flow';
+    } else {
+      reloadLabel.textContent = 'Reload Tab';
+    }
+  }
+}
+
 function setStatus(stateKey) {
   const s = STATES[stateKey] || STATES.enabled;
   
@@ -256,6 +282,14 @@ function setStatus(stateKey) {
     const legacyText = statusEl.querySelector('.status-text');
     if (legacyText) legacyText.textContent = s.desc;
   }
+
+  if (['active', 'armed', 'enabled', 'saved'].includes(stateKey)) {
+    setEnabled(true);
+  } else if (stateKey === 'disabled') {
+    setEnabled(false);
+  }
+
+  syncActionButtons(stateKey);
 }
 
 function setEnabled(enabled) {
@@ -276,6 +310,23 @@ function updateErrorUi(errors) {
   if (reportErrorCount) {
     reportErrorCount.textContent = count === 1 ? '1 log' : `${count} logs`;
     reportErrorCount.classList.toggle('has-errors', count > 0);
+  }
+  if (reportLogPreview) {
+    reportLogPreview.textContent = '';
+    reportLogPreview.hidden = count === 0;
+    for (const entry of latestErrors.slice(0, 3)) {
+      const row = document.createElement('div');
+      row.className = 'report-log-item';
+      const badge = document.createElement('span');
+      badge.className = 'report-log-source';
+      badge.textContent = entry.source || 'log';
+      const msg = document.createElement('span');
+      msg.className = 'report-log-msg';
+      msg.textContent = entry.message || entry.code || 'Unknown error';
+      msg.title = msg.textContent;
+      row.append(badge, msg);
+      reportLogPreview.appendChild(row);
+    }
   }
 }
 
@@ -300,15 +351,57 @@ function reportPopupError(code, err) {
   }).then(() => refreshErrorLogs()).catch(() => {});
 }
 
+function showReportFeedback(msg) {
+  if (!reportFeedback) return;
+  reportFeedback.textContent = msg || '';
+  reportFeedback.hidden = !msg;
+}
+
 function setReportDrawerOpen(open) {
   if (!reportDrawer) return;
   reportDrawer.hidden = !open;
   if (reportBtn) reportBtn.setAttribute('aria-expanded', String(!!open));
   if (open) {
     refreshErrorLogs();
-    if (reportFeedback) {
-      reportFeedback.textContent = 'Zero telemetry — nothing is sent automatically.';
+    showReportFeedback('');
+    if (reportNote) {
+      setTimeout(() => reportNote.focus(), 0);
     }
+  }
+}
+
+function getClientPlatformInfo() {
+  const ua = navigator.userAgent || '';
+  const uaData = navigator.userAgentData;
+  if (uaData && Array.isArray(uaData.brands)) {
+    const chromeBrand = uaData.brands.find(b => /chrom|edge|opera|brave/i.test(b.brand)) || uaData.brands[0];
+    const platform = uaData.platform || 'Unknown OS';
+    const browserStr = chromeBrand ? `${chromeBrand.brand} ${chromeBrand.version}` : 'Chromium';
+    return `${platform} (${browserStr}) | ${ua}`;
+  }
+  return ua;
+}
+
+async function copyToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
   }
 }
 
@@ -320,62 +413,64 @@ function buildReportData() {
     otaMeta: latestOtaMeta,
     spec: latestSpec,
     errors: latestErrors,
-    userAgent: navigator.userAgent,
+    userAgent: getClientPlatformInfo(),
     customNote: reportNote?.value || '',
   });
 }
 
 async function init() {
   showError('');
-  const registered = await chrome.scripting.getRegisteredContentScripts({
-    ids: [CONTENT_SCRIPT_ID]
-  });
-  const isEnabled = registered.length > 0;
-  setEnabled(isEnabled);
-
-  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const isFlowTab = tab?.url?.startsWith(FLOW_URL);
-
-  if (reload) reload.hidden = !isFlowTab;
-  setStatus(isEnabled ? 'enabled' : 'disabled');
-
-  if (isFlowTab && isEnabled) {
-    try {
-      const diag = await chrome.tabs.sendMessage(tab.id, { type: 'status' });
-      latestDiag = diag || null;
-      if (diag?.applied) {
-        setStatus('active');
-      } else if (diag?.state === 'armed') {
-        setStatus('armed');
-      } else if (diag?.state === 'awaiting-spec') {
-        setStatus('awaitingSpec');
-      } else if (diag?.state?.startsWith('spec unavailable') || diag?.state?.startsWith('spec invalid')) {
-        setStatus('specUnavailable');
-      } else if (diag?.state?.startsWith('schema mismatch')) {
-        setStatus('schemaMismatch');
-        // Auto-check OTA update when schema mismatch is detected
-        checkOta(true).catch(() => {});
-      } else {
-        setStatus('reloadTab');
-      }
-    } catch {
-      setStatus('reloadTab');
-    }
-  }
-
-  // Load initial OTA sync status
   try {
-    const otaRes = await chrome.runtime.sendMessage({ type: 'getOtaStatus' });
-    if (otaRes?.ok) {
-      latestOtaMeta = otaRes.meta;
-      latestSpec = otaRes.spec;
-      renderOtaState(otaRes.meta, otaRes.spec);
+    const registered = await chrome.scripting.getRegisteredContentScripts({
+      ids: [CONTENT_SCRIPT_ID]
+    });
+    const isEnabled = registered.length > 0;
+    setEnabled(isEnabled);
+
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const isFlowTab = tab?.url?.startsWith(FLOW_URL);
+
+    if (reload) reload.hidden = !isFlowTab;
+    setStatus(isEnabled ? 'enabled' : 'disabled');
+
+    if (isFlowTab) {
+      try {
+        const diag = await chrome.tabs.sendMessage(tab.id, { type: 'status' });
+        latestDiag = diag || null;
+        if (diag?.applied) {
+          setStatus('active');
+        } else if (diag?.state === 'armed') {
+          setStatus('armed');
+        } else if (diag?.state === 'awaiting-spec') {
+          setStatus('awaitingSpec');
+        } else if (diag?.state?.startsWith('spec unavailable') || diag?.state?.startsWith('spec invalid')) {
+          setStatus('specUnavailable');
+        } else if (diag?.state?.startsWith('schema mismatch')) {
+          setStatus('schemaMismatch');
+          // Auto-check OTA update when schema mismatch is detected
+          checkOta(true).catch(() => {});
+        } else if (isEnabled) {
+          setStatus('reloadTab');
+        }
+      } catch {
+        if (isEnabled) setStatus('reloadTab');
+      }
     }
-  } catch {}
 
-  await refreshErrorLogs();
+    // Load initial OTA sync status
+    try {
+      const otaRes = await chrome.runtime.sendMessage({ type: 'getOtaStatus' });
+      if (otaRes?.ok) {
+        latestOtaMeta = otaRes.meta;
+        latestSpec = otaRes.spec;
+        renderOtaState(otaRes.meta, otaRes.spec);
+      }
+    } catch {}
 
-  toggle.disabled = false;
+    await refreshErrorLogs();
+  } finally {
+    toggle.disabled = false;
+  }
 }
 
 if (otaBtn) {
@@ -406,13 +501,11 @@ if (reportCloseBtn) {
 if (submitGithubReport) {
   submitGithubReport.onclick = async () => {
     const report = buildReportData();
-    if (report.truncated && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(report.fullMarkdown);
-        if (reportFeedback) {
-          reportFeedback.textContent = 'Full diagnostics copied to clipboard (URL was shortened).';
-        }
-      } catch {}
+    if (report.truncated) {
+      const copied = await copyToClipboard(report.fullMarkdown);
+      if (copied) {
+        showReportFeedback('Full diagnostics copied to clipboard (URL was shortened).');
+      }
     }
     chrome.tabs.create({ url: report.url });
   };
@@ -421,21 +514,35 @@ if (submitGithubReport) {
 if (copyDiagnosticsBtn) {
   copyDiagnosticsBtn.onclick = async () => {
     const report = buildReportData();
-    try {
-      await navigator.clipboard.writeText(`# ${report.title}\n\n${report.fullMarkdown}`);
-      if (reportFeedback) reportFeedback.textContent = 'Sanitized diagnostics copied to clipboard.';
-    } catch {
-      if (reportFeedback) reportFeedback.textContent = 'Could not access clipboard.';
+    const copied = await copyToClipboard(`# ${report.title}\n\n${report.fullMarkdown}`);
+    if (copied) {
+      showReportFeedback('Diagnostics copied to clipboard.');
+      const label = copyDiagnosticsBtn.querySelector('span');
+      if (label) label.textContent = 'Copied ✓';
+      copyDiagnosticsBtn.classList.add('is-copied');
+      setTimeout(() => {
+        if (label) label.textContent = 'Copy';
+        copyDiagnosticsBtn.classList.remove('is-copied');
+      }, 1500);
+    } else {
+      showReportFeedback('Could not access clipboard.');
     }
   };
 }
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && reportDrawer && !reportDrawer.hidden) {
+    setReportDrawerOpen(false);
+    reportBtn?.focus();
+  }
+});
 
 if (clearErrorsBtn) {
   clearErrorsBtn.onclick = async () => {
     try {
       await chrome.runtime.sendMessage({ type: 'clearErrorLogs' });
       updateErrorUi([]);
-      if (reportFeedback) reportFeedback.textContent = 'Local error logs cleared.';
+      showReportFeedback('Error logs cleared.');
     } catch {}
   };
 }
