@@ -1,6 +1,6 @@
 importScripts('error-reporter.js');
 
-const CURRENT_VERSION = '1.3.0';
+const CURRENT_VERSION = '1.4.0';
 const OTA_SPEC_URL = 'https://raw.githubusercontent.com/zephinax/flowpass/main/ota-spec.json';
 const OTA_ALARM_NAME = 'flowpass-ota-check';
 const OTA_CHECK_INTERVAL_MINS = 360; // 6 hours
