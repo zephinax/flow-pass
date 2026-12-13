@@ -131,6 +131,16 @@ let latestOtaMeta = null;
 let latestSpec = null;
 let latestErrors = [];
 
+function formatRelativeTime(ts) {
+  if (!Number.isFinite(ts) || ts <= 0) return '';
+  const diffMins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMins < 1) return 'just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  return `${Math.floor(diffHours / 24)}d ago`;
+}
+
 function renderOtaState(meta, spec) {
   const specVer = spec?.v || 1;
   if (!meta) {
@@ -141,13 +151,21 @@ function renderOtaState(meta, spec) {
     return;
   }
 
-  if (meta.hasNewVersion) {
+  if (meta.hasNewVersion || meta.requiresExtensionUpdate) {
     if (otaBadge) otaBadge.hidden = false;
     if (otaIndicator) otaIndicator.hidden = false;
-    if (otaBtn) otaBtn.title = `FlowPass v${meta.latestVersion} Available — Click to check`;
+    if (otaBtn) {
+      otaBtn.title = meta.requiresExtensionUpdate
+        ? `FlowPass v${meta.latestVersion} Required — Click to check`
+        : `FlowPass v${meta.latestVersion} Available — Click to check`;
+    }
     if (otaAlert) {
       otaAlert.hidden = false;
-      if (otaAlertTitle) otaAlertTitle.textContent = `FlowPass v${meta.latestVersion} Available`;
+      if (otaAlertTitle) {
+        otaAlertTitle.textContent = meta.requiresExtensionUpdate
+          ? `Update Required (v${meta.latestVersion})`
+          : `FlowPass v${meta.latestVersion} Available`;
+      }
       if (otaAlertDesc) otaAlertDesc.textContent = meta.changelog || 'New update ready with updated Flow support.';
       if (otaAlertBtn && meta.releaseUrl) otaAlertBtn.href = meta.releaseUrl;
     }
@@ -159,12 +177,15 @@ function renderOtaState(meta, spec) {
   }
 
   if (meta.status === 'offline') {
+    const errSuffix = meta.error ? ` (${meta.error})` : '';
     if (otaStatusText) otaStatusText.textContent = `Offline v${specVer}`;
-    if (otaStatusPill) otaStatusPill.title = `Offline (cached spec v${specVer} active) — Click to retry`;
+    if (otaStatusPill) otaStatusPill.title = `Offline (cached spec v${specVer} active)${errSuffix} — Click to retry`;
     if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
   } else {
+    const ago = formatRelativeTime(meta.lastSuccess);
+    const agoSuffix = ago ? ` • Checked ${ago}` : '';
     if (otaStatusText) otaStatusText.textContent = `Spec v${specVer}`;
-    if (otaStatusPill) otaStatusPill.title = `OTA Spec: Synced (v${specVer}) — Click to refresh`;
+    if (otaStatusPill) otaStatusPill.title = `OTA Spec: Synced (v${specVer})${agoSuffix} — Click to refresh`;
     if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
   }
 }
@@ -191,7 +212,7 @@ async function checkOta(force = false) {
     }
 
     if (res?.specUpdated) {
-      const nextVer = res.specVersion || 2;
+      const nextVer = res.specVersion || latestSpec?.v || 1;
       if (otaStatusText) otaStatusText.textContent = `Spec v${nextVer}`;
       if (otaStatusPill) otaStatusPill.title = `Spec updated to v${nextVer}!`;
       if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
@@ -207,8 +228,9 @@ async function checkOta(force = false) {
       }
     } else {
       const fallbackVer = res?.specVersion || latestSpec?.v || 1;
+      const errSuffix = res?.error ? ` (${res.error})` : '';
       if (otaStatusText) otaStatusText.textContent = `Offline v${fallbackVer}`;
-      if (otaStatusPill) otaStatusPill.title = 'Offline (cached spec active) — Click to retry';
+      if (otaStatusPill) otaStatusPill.title = `Offline (cached spec active)${errSuffix} — Click to retry`;
       if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
       refreshErrorLogs();
     }

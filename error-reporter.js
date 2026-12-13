@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const GITHUB_REPO_URL = 'https://github.com/zephinax/flowpass';
+  const GITHUB_REPO_URL = 'https://github.com/zephinax/flow-pass';
   const GITHUB_ISSUES_NEW_URL = `${GITHUB_REPO_URL}/issues/new`;
   const MAX_STORED_ERRORS = 20;
   const MAX_ISSUE_URL_LENGTH = 7500;

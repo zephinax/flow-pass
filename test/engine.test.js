@@ -125,17 +125,43 @@ assert.throws(() => {
 console.log('  ✔ Missing RPC schema mismatch guard passed.\n');
 
 // ---------------------------------------------------------------------------
-// 3. OTA Spec Integrity Tests
+// 3. OTA Spec Integrity & Utils Tests
 // ---------------------------------------------------------------------------
-console.log('▶ Test Suite 3: OTA Specification Validation');
+console.log('▶ Test Suite 3: OTA Specification & Utils Validation');
+const otaUtils = require('../ota-utils.js');
 
 assert.ok(otaSpec && otaSpec.spec, 'ota-spec.json must be valid JSON');
 assert.strictEqual(otaSpec.spec.origin, 'https://flow.google.com', 'Origin must match flow.google.com');
 assert.strictEqual(otaSpec.spec.rpcids, 'cPZSdc', 'RPCID must match active Flow token');
 assert.strictEqual(otaSpec.spec.flagIndex, 30, 'Flag index must be 30');
 assert.strictEqual(typeof otaSpec.spec.v, 'number', 'Version number must be numeric');
+assert.strictEqual(otaUtils.isValidSpec(otaSpec.spec), true, 'ota-spec.json spec must pass isValidSpec');
+assert.strictEqual(otaUtils.isValidSpec({ ...otaSpec.spec, origin: 'https://evil.example.com' }), false, 'Untrusted origin must be rejected');
+assert.strictEqual(otaUtils.isValidSpec({ ...otaSpec.spec, minLength: -5 }), false, 'Negative minLength must be rejected');
 
-console.log('  ✔ OTA Specification structure is valid.\n');
+assert.strictEqual(otaUtils.compareSemver('1.4.0', '1.3.0'), 1, '1.4.0 > 1.3.0');
+assert.strictEqual(otaUtils.compareSemver('v1.4.0', '1.4.0'), 0, 'v1.4.0 === 1.4.0');
+assert.strictEqual(otaUtils.compareSemver('1.4.0', '1.5.0'), -1, '1.4.0 < 1.5.0');
+
+assert.strictEqual(
+  otaUtils.sanitizeReleaseUrl('https://github.com/zephinax/flow-pass/releases/tag/v1.4.0'),
+  'https://github.com/zephinax/flow-pass/releases/tag/v1.4.0',
+  'Valid GitHub release URL should be preserved'
+);
+assert.strictEqual(
+  otaUtils.sanitizeReleaseUrl('https://evil.example.com/phish'),
+  otaUtils.DEFAULT_RELEASE_URL,
+  'Untrusted releaseUrl must fall back to default'
+);
+
+const localV2 = { ...otaSpec.spec, v: 2 };
+assert.strictEqual(otaUtils.selectActiveSpec(otaSpec.spec, localV2).v, 2, 'Newer bundled LOCAL_SPEC must override older cached spec');
+assert.strictEqual(otaUtils.shouldApplyRemoteSpec({ ...otaSpec.spec, v: 1 }, localV2), false, 'Remote spec must never downgrade active spec');
+assert.strictEqual(otaUtils.shouldApplyRemoteSpec({ ...otaSpec.spec, v: 3 }, localV2), true, 'Newer remote spec should be applied');
+assert.strictEqual(otaUtils.isExtensionCompatible('1.4.0', '1.5.0'), false, 'Extension below minExtensionVersion must be marked incompatible');
+assert.strictEqual(otaUtils.isExtensionCompatible('1.4.0', '1.3.0'), true, 'Extension meeting minExtensionVersion must be compatible');
+
+console.log('  ✔ OTA Specification & Utils validation passed.\n');
 
 // ---------------------------------------------------------------------------
 // 4. GitHub Error Reporter Tests
@@ -176,7 +202,7 @@ const report = errorReporter.buildGitHubIssueUrl({
   userAgent: 'Mozilla/5.0 TestBrowser',
   customNote: 'Flow stopped working after update',
 });
-assert.ok(report.url.startsWith('https://github.com/zephinax/flowpass/issues/new?'), 'Issue URL should target GitHub new issue endpoint');
+assert.ok(report.url.startsWith('https://github.com/zephinax/flow-pass/issues/new?'), 'Issue URL should target GitHub new issue endpoint');
 assert.ok(report.url.length <= errorReporter.MAX_ISSUE_URL_LENGTH, 'Issue URL must respect max length limit');
 assert.ok(report.title.includes('Schema mismatch'), 'Schema mismatch diagnostic should produce descriptive title');
 assert.ok(report.fullMarkdown.includes('Flow stopped working after update'), 'Full markdown should include user note');

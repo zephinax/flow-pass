@@ -1,7 +1,21 @@
-importScripts('error-reporter.js');
+importScripts('error-reporter.js', 'ota-utils.js');
 
-const CURRENT_VERSION = '1.4.0';
-const OTA_SPEC_URL = 'https://raw.githubusercontent.com/zephinax/flowpass/main/ota-spec.json';
+const CURRENT_VERSION = '1.4.1';
+const OTA_ENDPOINTS = [
+  {
+    url: 'https://raw.githubusercontent.com/zephinax/flow-pass/main/ota-spec.json',
+    headers: { Accept: 'application/json' },
+  },
+  {
+    url: 'https://raw.githubusercontent.com/zephinax/flowpass/main/ota-spec.json',
+    headers: { Accept: 'application/json' },
+  },
+  {
+    url: 'https://api.github.com/repos/zephinax/flow-pass/contents/ota-spec.json',
+    headers: { Accept: 'application/vnd.github.raw+json' },
+  },
+];
+const OTA_FETCH_TIMEOUT_MS = 6000;
 const OTA_ALARM_NAME = 'flowpass-ota-check';
 const OTA_CHECK_INTERVAL_MINS = 360; // 6 hours
 const ERROR_STORAGE_KEY = 'errorLogs';
@@ -15,6 +29,18 @@ async function recordError(rawError) {
   } catch {
     return [];
   }
+}
+
+async function clearOtaErrors() {
+  try {
+    const data = await chrome.storage.local.get([ERROR_STORAGE_KEY]);
+    const existing = data?.[ERROR_STORAGE_KEY];
+    if (!Array.isArray(existing) || existing.length === 0) return;
+    const filtered = existing.filter((entry) => !(entry?.source === 'ota' && entry?.code === 'OTA_FETCH_FAILED'));
+    if (filtered.length !== existing.length) {
+      await chrome.storage.local.set({ [ERROR_STORAGE_KEY]: filtered });
+    }
+  } catch {}
 }
 
 self.addEventListener('error', (event) => {
@@ -57,34 +83,19 @@ const LOCAL_SPEC = {
   minLength: 32,
 };
 
-function isValidSpec(s) {
-  if (!s || typeof s !== 'object') return false;
-  if (typeof s.origin !== 'string' || !s.origin.startsWith('https://')) return false;
-  if (typeof s.path !== 'string' || !s.path.startsWith('/')) return false;
-  if (typeof s.rpcids !== 'string' || !s.rpcids.trim()) return false;
-  if (typeof s.tag !== 'string' || !s.tag.trim()) return false;
-  if (!Number.isInteger(s.flagIndex) || s.flagIndex < 0 || s.flagIndex > 500) return false;
-  return true;
-}
-
-function compareSemver(v1, v2) {
-  const p1 = (v1 || '0').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
-  const p2 = (v2 || '0').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(p1.length, p2.length); i++) {
-    const a = p1[i] || 0;
-    const b = p2[i] || 0;
-    if (a > b) return 1;
-    if (a < b) return -1;
-  }
-  return 0;
-}
+const {
+  isValidSpec,
+  compareSemver,
+  sanitizeReleaseUrl,
+  selectActiveSpec,
+  isExtensionCompatible,
+  shouldApplyRemoteSpec,
+} = FlowPassOtaUtils;
 
 async function getActiveSpec() {
   try {
     const data = await chrome.storage.local.get(['otaSpec']);
-    if (data?.otaSpec && isValidSpec(data.otaSpec)) {
-      return data.otaSpec;
-    }
+    return selectActiveSpec(data?.otaSpec, LOCAL_SPEC);
   } catch {}
   return LOCAL_SPEC;
 }
@@ -103,102 +114,205 @@ async function broadcastSpecUpdate(spec) {
   } catch {}
 }
 
-async function checkOtaUpdate(force = false) {
-  const currentSpec = await getActiveSpec();
-  const storage = await chrome.storage.local.get(['otaMeta', 'otaSpec']);
-  const lastCheck = storage.otaMeta?.lastCheck || 0;
-  const now = Date.now();
+async function fetchRemoteOtaSpec(now, { etag = null, force = false } = {}) {
+  const failures = [];
 
-  // If not forced and checked within last 10 minutes, return cached state
-  if (!force && (now - lastCheck < 10 * 60 * 1000) && storage.otaMeta) {
-    return {
-      ok: true,
-      cached: true,
-      currentVersion: CURRENT_VERSION,
-      ...storage.otaMeta,
-      spec: storage.otaSpec || currentSpec,
-    };
-  }
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-  try {
-    const res = await fetch(`${OTA_SPEC_URL}?_t=${now}`, {
-      signal: controller.signal,
-      cache: 'no-store',
-      headers: { 'Accept': 'application/json' },
-    });
-    clearTimeout(timeoutId);
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+  for (const endpoint of OTA_ENDPOINTS) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), OTA_FETCH_TIMEOUT_MS);
+    const headers = { ...endpoint.headers };
+    if (!force && etag) {
+      headers['If-None-Match'] = etag;
     }
 
-    const remoteData = await res.json();
-    const remoteSpec = remoteData?.spec;
-    const remoteVersion = remoteData?.version || CURRENT_VERSION;
-    const hasNewVersion = compareSemver(remoteVersion, CURRENT_VERSION) > 0;
-    let specUpdated = false;
+    try {
+      const requestUrl = !force && etag ? endpoint.url : `${endpoint.url}?_t=${now}`;
+      const res = await fetch(requestUrl, {
+        signal: controller.signal,
+        cache: 'no-store',
+        headers,
+      });
+      clearTimeout(timeoutId);
 
-    if (isValidSpec(remoteSpec)) {
-      const remoteSpecVer = Number(remoteSpec.v) || 1;
-      const currentSpecVer = Number(currentSpec.v) || 1;
+      if (res.status === 304) {
+        return {
+          notModified: true,
+          etag: res.headers.get('etag') || etag,
+          data: null,
+        };
+      }
 
-      if (remoteSpecVer > currentSpecVer || force || JSON.stringify(remoteSpec) !== JSON.stringify(currentSpec)) {
+      if (!res.ok) {
+        failures.push(`${new URL(endpoint.url).hostname}: HTTP ${res.status}`);
+        continue;
+      }
+
+      const data = await res.json();
+      if (!data || typeof data !== 'object') {
+        failures.push(`${new URL(endpoint.url).hostname}: Invalid JSON`);
+        continue;
+      }
+
+      return {
+        notModified: false,
+        etag: res.headers.get('etag') || null,
+        data,
+      };
+    } catch (err) {
+      clearTimeout(timeoutId);
+      const reason = err?.name === 'AbortError' ? 'Timeout' : (err?.message || 'Fetch error');
+      failures.push(`${new URL(endpoint.url).hostname}: ${reason}`);
+    }
+  }
+
+  const error = new Error(failures[0] || 'OTA update check failed');
+  error.detail = failures.join(' | ');
+  throw error;
+}
+
+let otaCheckInFlight = null;
+
+async function checkOtaUpdate(force = false) {
+  if (otaCheckInFlight) return otaCheckInFlight;
+
+  otaCheckInFlight = (async () => {
+    const currentSpec = await getActiveSpec();
+    const storage = await chrome.storage.local.get(['otaMeta', 'otaSpec']);
+    const lastCheck = storage.otaMeta?.lastCheck || 0;
+    const now = Date.now();
+
+    // If not forced and checked within last 10 minutes, return cached state
+    if (!force && (now - lastCheck < 10 * 60 * 1000) && storage.otaMeta) {
+      return {
+        ok: true,
+        cached: true,
+        currentVersion: CURRENT_VERSION,
+        ...storage.otaMeta,
+        spec: storage.otaSpec || currentSpec,
+      };
+    }
+
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (!isOnline) {
+      const otaMeta = {
+        ...(storage.otaMeta || {}),
+        lastCheck: now,
+        status: 'offline',
+        error: 'Browser offline',
+      };
+      await chrome.storage.local.set({ otaMeta });
+      return {
+        ok: false,
+        error: 'Browser offline',
+        currentVersion: CURRENT_VERSION,
+        latestVersion: storage.otaMeta?.latestVersion || CURRENT_VERSION,
+        hasNewVersion: storage.otaMeta?.hasNewVersion || false,
+        specVersion: currentSpec.v,
+        spec: currentSpec,
+        status: 'offline',
+      };
+    }
+
+    try {
+      const fetchResult = await fetchRemoteOtaSpec(now, {
+        etag: storage.otaMeta?.etag || null,
+        force,
+      });
+
+      if (fetchResult.notModified && storage.otaMeta) {
+        const otaMeta = {
+          ...storage.otaMeta,
+          lastCheck: now,
+          lastSuccess: now,
+          etag: fetchResult.etag || storage.otaMeta.etag || null,
+          status: 'synced',
+          error: undefined,
+        };
+        await chrome.storage.local.set({ otaMeta });
+        await clearOtaErrors();
+        return {
+          ok: true,
+          notModified: true,
+          specUpdated: false,
+          currentVersion: CURRENT_VERSION,
+          ...otaMeta,
+          spec: currentSpec,
+        };
+      }
+
+      const remoteData = fetchResult.data;
+      const remoteSpec = remoteData?.spec;
+      const remoteVersion = remoteData?.version || CURRENT_VERSION;
+      const hasNewVersion = compareSemver(remoteVersion, CURRENT_VERSION) > 0;
+      const compatible = isExtensionCompatible(CURRENT_VERSION, remoteData?.minExtensionVersion);
+      let activeSpec = currentSpec;
+      let specUpdated = false;
+
+      if (compatible && shouldApplyRemoteSpec(remoteSpec, currentSpec)) {
         await chrome.storage.local.set({ otaSpec: remoteSpec });
         await broadcastSpecUpdate(remoteSpec);
+        activeSpec = remoteSpec;
         specUpdated = true;
       }
+
+      const otaMeta = {
+        lastCheck: now,
+        lastSuccess: now,
+        latestVersion: remoteVersion,
+        hasNewVersion: hasNewVersion || !compatible,
+        requiresExtensionUpdate: !compatible,
+        minExtensionVersion: remoteData?.minExtensionVersion || null,
+        releaseUrl: sanitizeReleaseUrl(remoteData?.releaseUrl),
+        changelog: typeof remoteData?.changelog === 'string' ? remoteData.changelog.slice(0, 300) : '',
+        specVersion: activeSpec.v,
+        etag: fetchResult.etag || null,
+        status: 'synced',
+      };
+
+      await chrome.storage.local.set({ otaMeta });
+      await clearOtaErrors();
+
+      return {
+        ok: true,
+        specUpdated,
+        currentVersion: CURRENT_VERSION,
+        ...otaMeta,
+        spec: activeSpec,
+      };
+    } catch (err) {
+      if (force && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        recordError({
+          source: 'ota',
+          code: 'OTA_FETCH_FAILED',
+          message: err?.message || 'OTA update check failed',
+          detail: err?.detail || '',
+          stack: err?.stack || '',
+          context: { specVersion: currentSpec.v },
+        });
+      }
+      const otaMeta = {
+        ...(storage.otaMeta || {}),
+        lastCheck: now,
+        status: 'offline',
+        error: err.message,
+      };
+      await chrome.storage.local.set({ otaMeta });
+      return {
+        ok: false,
+        error: err.message,
+        currentVersion: CURRENT_VERSION,
+        latestVersion: storage.otaMeta?.latestVersion || CURRENT_VERSION,
+        hasNewVersion: storage.otaMeta?.hasNewVersion || false,
+        specVersion: currentSpec.v,
+        spec: currentSpec,
+        status: 'offline',
+      };
     }
+  })().finally(() => {
+    otaCheckInFlight = null;
+  });
 
-    const otaMeta = {
-      lastCheck: now,
-      lastSuccess: now,
-      latestVersion: remoteVersion,
-      hasNewVersion,
-      releaseUrl: remoteData?.releaseUrl || 'https://github.com/zephinax/flowpass/releases/latest',
-      changelog: remoteData?.changelog || '',
-      specVersion: remoteSpec?.v || currentSpec.v,
-      status: 'synced',
-    };
-
-    await chrome.storage.local.set({ otaMeta });
-
-    return {
-      ok: true,
-      specUpdated,
-      currentVersion: CURRENT_VERSION,
-      ...otaMeta,
-      spec: remoteSpec || currentSpec,
-    };
-  } catch (err) {
-    clearTimeout(timeoutId);
-    recordError({
-      source: 'ota',
-      code: 'OTA_FETCH_FAILED',
-      message: err?.message || 'OTA update check failed',
-      stack: err?.stack || '',
-      context: { specVersion: currentSpec.v },
-    });
-    const otaMeta = {
-      ...(storage.otaMeta || {}),
-      lastCheck: now,
-      status: 'offline',
-      error: err.message,
-    };
-    await chrome.storage.local.set({ otaMeta });
-    return {
-      ok: false,
-      error: err.message,
-      currentVersion: CURRENT_VERSION,
-      latestVersion: storage.otaMeta?.latestVersion || CURRENT_VERSION,
-      hasNewVersion: storage.otaMeta?.hasNewVersion || false,
-      specVersion: currentSpec.v,
-      spec: currentSpec,
-      status: 'offline',
-    };
-  }
+  return otaCheckInFlight;
 }
 
 async function updateActionBadge(enabled = null) {
