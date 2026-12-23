@@ -11,6 +11,6 @@
   },
   "minExtensionVersion": "1.3.0",
   "releaseUrl": "https://github.com/zephinax/flow-pass/releases/latest",
-  "changelog": "v1.4.1: Multi-endpoint OTA fallback, ETag caching, and offline error fixes.",
-  "updatedAt": "2026-12-13T10:40:00Z"
+  "changelog": "v1.4.2: Support the Developer section (GRAM & USDT), grayscale/color toolbar icon, and OTA/error log fixes.",
+  "updatedAt": "2026-12-23T18:45:00Z"
 }

@@ -1,6 +1,7 @@
 importScripts('error-reporter.js', 'ota-utils.js');
 
-const CURRENT_VERSION = '1.4.1';
+const CURRENT_VERSION =
+  (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.()?.version) || '1.4.1';
 const OTA_ENDPOINTS = [
   {
     url: 'https://raw.githubusercontent.com/zephinax/flow-pass/main/ota-spec.json',
@@ -89,8 +90,23 @@ const {
   sanitizeReleaseUrl,
   selectActiveSpec,
   isExtensionCompatible,
+  reconcileOtaMeta,
   shouldApplyRemoteSpec,
 } = FlowPassOtaUtils;
+
+async function getReconciledOtaMeta(rawMeta) {
+  if (!rawMeta || typeof rawMeta !== 'object') return null;
+  const reconciled = reconcileOtaMeta(rawMeta, CURRENT_VERSION);
+  if (
+    reconciled.hasNewVersion !== rawMeta.hasNewVersion ||
+    reconciled.requiresExtensionUpdate !== rawMeta.requiresExtensionUpdate
+  ) {
+    try {
+      await chrome.storage.local.set({ otaMeta: reconciled });
+    } catch {}
+  }
+  return reconciled;
+}
 
 async function getActiveSpec() {
   try {
@@ -178,35 +194,36 @@ async function checkOtaUpdate(force = false) {
   otaCheckInFlight = (async () => {
     const currentSpec = await getActiveSpec();
     const storage = await chrome.storage.local.get(['otaMeta', 'otaSpec']);
-    const lastCheck = storage.otaMeta?.lastCheck || 0;
+    const storedMeta = await getReconciledOtaMeta(storage.otaMeta);
+    const lastCheck = storedMeta?.lastCheck || 0;
     const now = Date.now();
 
     // If not forced and checked within last 10 minutes, return cached state
-    if (!force && (now - lastCheck < 10 * 60 * 1000) && storage.otaMeta) {
+    if (!force && (now - lastCheck < 10 * 60 * 1000) && storedMeta) {
       return {
         ok: true,
         cached: true,
         currentVersion: CURRENT_VERSION,
-        ...storage.otaMeta,
+        ...storedMeta,
         spec: storage.otaSpec || currentSpec,
       };
     }
 
     const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
     if (!isOnline) {
-      const otaMeta = {
-        ...(storage.otaMeta || {}),
+      const otaMeta = reconcileOtaMeta({
+        ...(storedMeta || {}),
         lastCheck: now,
         status: 'offline',
         error: 'Browser offline',
-      };
+      }, CURRENT_VERSION);
       await chrome.storage.local.set({ otaMeta });
       return {
         ok: false,
         error: 'Browser offline',
         currentVersion: CURRENT_VERSION,
-        latestVersion: storage.otaMeta?.latestVersion || CURRENT_VERSION,
-        hasNewVersion: storage.otaMeta?.hasNewVersion || false,
+        latestVersion: otaMeta.latestVersion || CURRENT_VERSION,
+        hasNewVersion: otaMeta.hasNewVersion || false,
         specVersion: currentSpec.v,
         spec: currentSpec,
         status: 'offline',
@@ -215,19 +232,19 @@ async function checkOtaUpdate(force = false) {
 
     try {
       const fetchResult = await fetchRemoteOtaSpec(now, {
-        etag: storage.otaMeta?.etag || null,
+        etag: storedMeta?.etag || null,
         force,
       });
 
-      if (fetchResult.notModified && storage.otaMeta) {
-        const otaMeta = {
-          ...storage.otaMeta,
+      if (fetchResult.notModified && storedMeta) {
+        const otaMeta = reconcileOtaMeta({
+          ...storedMeta,
           lastCheck: now,
           lastSuccess: now,
-          etag: fetchResult.etag || storage.otaMeta.etag || null,
+          etag: fetchResult.etag || storedMeta.etag || null,
           status: 'synced',
           error: undefined,
-        };
+        }, CURRENT_VERSION);
         await chrome.storage.local.set({ otaMeta });
         await clearOtaErrors();
         return {
@@ -290,19 +307,19 @@ async function checkOtaUpdate(force = false) {
           context: { specVersion: currentSpec.v },
         });
       }
-      const otaMeta = {
-        ...(storage.otaMeta || {}),
+      const otaMeta = reconcileOtaMeta({
+        ...(storedMeta || {}),
         lastCheck: now,
         status: 'offline',
         error: err.message,
-      };
+      }, CURRENT_VERSION);
       await chrome.storage.local.set({ otaMeta });
       return {
         ok: false,
         error: err.message,
         currentVersion: CURRENT_VERSION,
-        latestVersion: storage.otaMeta?.latestVersion || CURRENT_VERSION,
-        hasNewVersion: storage.otaMeta?.hasNewVersion || false,
+        latestVersion: otaMeta.latestVersion || CURRENT_VERSION,
+        hasNewVersion: otaMeta.hasNewVersion || false,
         specVersion: currentSpec.v,
         spec: currentSpec,
         status: 'offline',
@@ -315,9 +332,27 @@ async function checkOtaUpdate(force = false) {
   return otaCheckInFlight;
 }
 
+const ACTION_ICONS_COLOR = {
+  16: 'assets/icon-16.png',
+  32: 'assets/icon-32.png',
+  48: 'assets/icon-48.png',
+  128: 'assets/icon-128.png',
+};
+
+const ACTION_ICONS_GRAY = {
+  16: 'assets/icon-gray-16.png',
+  32: 'assets/icon-gray-32.png',
+  48: 'assets/icon-gray-48.png',
+  128: 'assets/icon-gray-128.png',
+};
+
 async function updateActionBadge(enabled = null) {
   try {
     if (!chrome.action) return;
+    try {
+      await chrome.action.setBadgeText({ text: '' });
+    } catch {}
+
     if (enabled === null) {
       const registered = await chrome.scripting.getRegisteredContentScripts({
         ids: REGISTRATION_IDS,
@@ -325,23 +360,9 @@ async function updateActionBadge(enabled = null) {
       enabled = registered.length > 0;
     }
 
-    const storage = await chrome.storage.local.get(['otaMeta']);
-    const hasUpdate = storage.otaMeta?.hasNewVersion;
-
-    if (hasUpdate) {
-      await chrome.action.setBadgeText({ text: '!' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
-    } else if (!enabled) {
-      await chrome.action.setBadgeText({ text: 'OFF' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#64748b' });
-    } else {
-      await chrome.action.setBadgeText({ text: 'ON' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#10b981' });
-    }
-
-    if (typeof chrome.action.setBadgeTextColor === 'function') {
-      await chrome.action.setBadgeTextColor({ color: '#ffffff' });
-    }
+    await chrome.action.setIcon({
+      path: enabled ? ACTION_ICONS_COLOR : ACTION_ICONS_GRAY,
+    });
   } catch {}
 }
 
@@ -397,7 +418,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   await ensureRegistered();
   await setupOtaAlarm();
   await updateActionBadge();
-  checkOtaUpdate(false).catch(() => {});
+  checkOtaUpdate(true).then(() => updateActionBadge()).catch(() => {});
 });
 
 chrome.runtime.onStartup.addListener(async () => {
@@ -420,12 +441,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === 'checkOtaUpdate') {
-    checkOtaUpdate(!!message.force)
-      .then(result => {
-        updateActionBadge();
-        sendResponse(result);
-      })
-      .catch(err => sendResponse({ ok: false, error: err.message }));
+    (async () => {
+      if (message.resetCache) {
+        await chrome.storage.local.remove(['otaMeta', 'otaSpec']);
+      }
+      const result = await checkOtaUpdate(!!message.force || !!message.resetCache);
+      await updateActionBadge();
+      sendResponse(result);
+    })().catch(err => sendResponse({ ok: false, error: err.message }));
     return true;
   }
 
@@ -433,11 +456,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       const currentSpec = await getActiveSpec();
       const storage = await chrome.storage.local.get(['otaMeta']);
+      const meta = await getReconciledOtaMeta(storage.otaMeta);
+      updateActionBadge();
       sendResponse({
         ok: true,
         currentVersion: CURRENT_VERSION,
         spec: currentSpec,
-        meta: storage.otaMeta || null,
+        meta: meta || null,
       });
     })().catch(err => sendResponse({ ok: false, error: err.message }));
     return true;

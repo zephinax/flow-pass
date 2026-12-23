@@ -267,6 +267,383 @@
     text-decoration: underline;
     color: #67e8f9;
   }
+
+  /* Support Section inside Guide */
+  .info-support-wrap {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .info-support-wrap .section-header {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .info-support-wrap .section-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brand-cyan-light);
+    background: rgba(6, 182, 212, 0.1);
+    border: 1px solid rgba(6, 182, 212, 0.24);
+    padding: 3px 10px;
+    border-radius: 9999px;
+    margin-bottom: 8px;
+  }
+
+  .info-support-wrap .section-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0 0 6px;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .info-support-wrap .section-subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  .info-support-wrap .support-gratitude {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.22);
+    color: var(--brand-mint-light);
+    font-size: 11.5px;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .info-support-wrap .support-gratitude svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .info-support-wrap .support-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .info-support-wrap .support-card {
+    background: rgba(7, 12, 24, 0.65);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .info-support-wrap .support-card--featured {
+    border-color: rgba(245, 158, 11, 0.3);
+    background: linear-gradient(180deg, rgba(38, 28, 18, 0.45) 0%, rgba(7, 12, 24, 0.78) 100%);
+  }
+
+  .info-support-wrap .support-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .info-support-wrap .support-icon-box {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .info-support-wrap .support-icon-box--amber {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+  }
+
+  .info-support-wrap .support-icon-box--cyan {
+    background: rgba(6, 182, 212, 0.12);
+    color: var(--brand-cyan-light);
+  }
+
+  .info-support-wrap .support-icon-box--mint {
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--brand-mint-light);
+  }
+
+  .info-support-wrap .support-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(6, 182, 212, 0.1);
+    color: var(--brand-cyan-light);
+  }
+
+  .info-support-wrap .support-badge--amber {
+    background: rgba(245, 158, 11, 0.14);
+    color: #fbbf24;
+  }
+
+  .info-support-wrap .support-badge--mint {
+    background: rgba(16, 185, 129, 0.14);
+    color: var(--brand-mint-light);
+  }
+
+  .info-support-wrap .support-card-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .info-support-wrap .support-card-desc {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  .info-support-wrap .support-card-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .info-support-wrap .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid var(--border-card);
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+    transition: all 150ms;
+  }
+
+  .info-support-wrap .btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .info-support-wrap .btn-bmc {
+    background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+    color: #090d16;
+    border: none;
+  }
+
+  .info-support-wrap .support-card-note,
+  .info-support-wrap .support-placeholder-hint {
+    margin: 0;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .info-support-wrap .crypto-title-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .info-support-wrap .crypto-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .info-support-wrap .crypto-tab {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-sm);
+    padding: 5px 9px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .info-support-wrap .crypto-tab.is-active {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: var(--brand-mint-light);
+  }
+
+  .info-support-wrap .crypto-wallet-box {
+    background: #03060f;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .info-support-wrap .crypto-wallet-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .info-support-wrap .crypto-address-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .info-support-wrap .crypto-address-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--brand-cyan-light);
+    word-break: break-all;
+  }
+
+  .info-support-wrap .crypto-copy-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(6, 182, 212, 0.32);
+    background: rgba(6, 182, 212, 0.12);
+    color: var(--brand-cyan-light);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .info-support-wrap .crypto-copy-btn.is-copied {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: var(--brand-mint-light);
+  }
+
+  .info-support-wrap .support-community {
+    margin-top: 14px;
+  }
+
+  .info-support-wrap .support-community-title {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .info-support-wrap .support-community-subtitle {
+    margin: 0 0 10px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .info-support-wrap .community-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .info-support-wrap .community-card {
+    background: rgba(7, 12, 24, 0.55);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .info-support-wrap .community-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    background: rgba(99, 102, 241, 0.12);
+    color: #a5b4fc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .info-support-wrap .community-title {
+    margin: 0 0 3px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .info-support-wrap .community-desc {
+    margin: 0 0 8px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  .info-support-wrap .community-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .info-support-wrap .community-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-card);
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .info-support-wrap .support-toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: rgba(11, 19, 36, 0.95);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: var(--brand-mint-light);
+    padding: 8px 14px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+
+  .info-support-wrap .support-toast.is-visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 </style>
 </head>
 <body>
@@ -277,7 +654,7 @@
     </div>
     <div class="title-row">
       <img src="assets/logo-type.png" alt="FlowPass" height="26" draggable="false">
-      <span class="version-tag">v1.4.1</span>
+      <span class="version-tag">v1.4.2</span>
     </div>
     <p class="subtitle">Autonomous client-side region adaptation tool for Google Flow.</p>
   </header>
@@ -313,15 +690,22 @@
     <div class="info-box">
       <p><strong>Privacy & Independence:</strong> FlowPass operates 100% locally on your machine. All RPC adaptations happen directly in-memory within your browser. No external configuration servers or third-party networks are contacted.</p>
     </div>
+
+    <section id="support" class="info-support-wrap">
+      <div id="support-root"></div>
+    </section>
   </div>
 
   <footer class="footer">
     <span>FlowPass &bull; Local Operation</span>
     <div class="footer-links">
+      <a href="#support">Support</a>
       <a href="https://zephinax.com" target="_blank" rel="noopener noreferrer">zephinax.com</a>
       <a href="https://t.me/FlowPass" target="_blank" rel="noopener noreferrer">Telegram</a>
     </div>
   </footer>
 </main>
+<script src="support-config.js"></script>
+<script src="support.js"></script>
 </body>
 </html>

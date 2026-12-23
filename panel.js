@@ -124,6 +124,17 @@ const submitGithubReport = document.getElementById('submit-github-report');
 const copyDiagnosticsBtn = document.getElementById('copy-diagnostics');
 const clearErrorsBtn = document.getElementById('clear-errors');
 const reportFeedback = document.getElementById('report-feedback');
+const supportBtn = document.getElementById('support-btn');
+const supportDrawer = document.getElementById('support-drawer');
+const supportCloseBtn = document.getElementById('support-close-btn');
+const supportDrawerNote = document.getElementById('support-drawer-note');
+const supportDrawerFinancial = document.getElementById('support-drawer-financial');
+const supportDrawerCrypto = document.getElementById('support-drawer-crypto');
+const supportCryptoTabs = document.getElementById('support-crypto-tabs');
+const supportCryptoAddr = document.getElementById('support-crypto-addr');
+const supportCryptoCopy = document.getElementById('support-crypto-copy');
+const supportDrawerCommunity = document.getElementById('support-drawer-community');
+const supportDrawerFeedback = document.getElementById('support-drawer-feedback');
 
 let tab;
 let latestDiag = null;
@@ -141,7 +152,18 @@ function formatRelativeTime(ts) {
   return `${Math.floor(diffHours / 24)}d ago`;
 }
 
-function renderOtaState(meta, spec) {
+const PANEL_CURRENT_VERSION = chrome.runtime?.getManifest?.()?.version || '1.4.1';
+
+function reconcileFrontendMeta(meta) {
+  if (!meta || typeof meta !== 'object') return meta;
+  if (typeof FlowPassOtaUtils !== 'undefined' && typeof FlowPassOtaUtils.reconcileOtaMeta === 'function') {
+    return FlowPassOtaUtils.reconcileOtaMeta(meta, PANEL_CURRENT_VERSION);
+  }
+  return meta;
+}
+
+function renderOtaState(rawMeta, spec) {
+  const meta = reconcileFrontendMeta(rawMeta);
   const specVer = spec?.v || 1;
   if (!meta) {
     if (otaStatusText) otaStatusText.textContent = `Spec v${specVer}`;
@@ -190,7 +212,7 @@ function renderOtaState(meta, spec) {
   }
 }
 
-async function checkOta(force = false) {
+async function checkOta(force = false, resetCache = false) {
   if (otaBtn) {
     otaBtn.disabled = true;
     otaBtn.classList.add('is-syncing');
@@ -204,31 +226,33 @@ async function checkOta(force = false) {
     const res = await chrome.runtime.sendMessage({
       type: 'checkOtaUpdate',
       force: !!force,
+      resetCache: !!resetCache,
     });
 
-    if (res) {
-      latestOtaMeta = res;
-      if (res.spec) latestSpec = res.spec;
+    const safeRes = res ? reconcileFrontendMeta(res) : res;
+    if (safeRes) {
+      latestOtaMeta = safeRes;
+      if (safeRes.spec) latestSpec = safeRes.spec;
     }
 
-    if (res?.specUpdated) {
-      const nextVer = res.specVersion || latestSpec?.v || 1;
+    if (safeRes?.specUpdated) {
+      const nextVer = safeRes.specVersion || latestSpec?.v || 1;
       if (otaStatusText) otaStatusText.textContent = `Spec v${nextVer}`;
       if (otaStatusPill) otaStatusPill.title = `Spec updated to v${nextVer}!`;
       if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--synced';
       if (tab?.url?.startsWith(FLOW_URL)) {
         setStatus('reloadTab');
       }
-    } else if (res?.ok) {
-      renderOtaState(res, res.spec);
+    } else if (safeRes?.ok) {
+      renderOtaState(safeRes, safeRes.spec);
       if (otaStatusText) {
-        otaStatusText.textContent = res.hasNewVersion
-          ? `v${res.latestVersion} Ready`
-          : `Spec v${res.specVersion || 1}`;
+        otaStatusText.textContent = safeRes.hasNewVersion
+          ? `v${safeRes.latestVersion} Ready`
+          : `Spec v${safeRes.specVersion || 1}`;
       }
     } else {
-      const fallbackVer = res?.specVersion || latestSpec?.v || 1;
-      const errSuffix = res?.error ? ` (${res.error})` : '';
+      const fallbackVer = safeRes?.specVersion || latestSpec?.v || 1;
+      const errSuffix = safeRes?.error ? ` (${safeRes.error})` : '';
       if (otaStatusText) otaStatusText.textContent = `Offline v${fallbackVer}`;
       if (otaStatusPill) otaStatusPill.title = `Offline (cached spec active)${errSuffix} — Click to retry`;
       if (otaBeacon) otaBeacon.className = 'ota-beacon ota-beacon--offline';
@@ -381,6 +405,9 @@ function showReportFeedback(msg) {
 
 function setReportDrawerOpen(open) {
   if (!reportDrawer) return;
+  if (open && supportDrawer && !supportDrawer.hidden) {
+    setSupportDrawerOpen(false);
+  }
   reportDrawer.hidden = !open;
   if (reportBtn) reportBtn.setAttribute('aria-expanded', String(!!open));
   if (open) {
@@ -390,6 +417,159 @@ function setReportDrawerOpen(open) {
       setTimeout(() => reportNote.focus(), 0);
     }
   }
+}
+
+let supportDrawerInitialized = false;
+function showSupportFeedback(msg) {
+  if (!supportDrawerFeedback) return;
+  supportDrawerFeedback.textContent = msg || '';
+  supportDrawerFeedback.hidden = !msg;
+}
+
+function initSupportDrawer() {
+  if (supportDrawerInitialized) return;
+  const cfg = window.FLOWPASS_SUPPORT_CONFIG;
+  if (!cfg || cfg.enabled === false) {
+    if (supportBtn) supportBtn.hidden = true;
+    return;
+  }
+  supportDrawerInitialized = true;
+
+  if (supportDrawerNote) {
+    supportDrawerNote.textContent = cfg.header?.gratitudeNote || 'Thank you for using FlowPass!';
+  }
+
+  if (supportDrawerFinancial) {
+    supportDrawerFinancial.textContent = '';
+    const bmc = cfg.financial?.buyMeACoffee;
+    if (bmc && bmc.enabled !== false) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'support-pill-btn support-pill-btn--bmc';
+      btn.textContent = `☕ ${bmc.title || 'Buy Me a Coffee'}`;
+      btn.onclick = () => chrome.tabs.create({ url: bmc.url });
+      supportDrawerFinancial.appendChild(btn);
+    }
+    const others = (cfg.financial?.otherMethods || []).filter((m) => m && m.enabled !== false);
+    others.forEach((method) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'support-pill-btn';
+      btn.textContent = method.title;
+      btn.onclick = () => chrome.tabs.create({ url: method.url });
+      supportDrawerFinancial.appendChild(btn);
+    });
+    supportDrawerFinancial.hidden = supportDrawerFinancial.children.length === 0;
+  }
+
+  const currencies = (cfg.crypto?.currencies || []).filter((c) => c && c.enabled !== false);
+  if (cfg.crypto?.enabled !== false && currencies.length && supportDrawerCrypto && supportCryptoTabs && supportCryptoAddr && supportCryptoCopy) {
+    supportDrawerCrypto.hidden = false;
+    supportCryptoTabs.textContent = '';
+    let activeCurrency = currencies[0];
+    let copyTimer = null;
+
+    const selectCrypto = (currency, buttons) => {
+      activeCurrency = currency;
+      buttons.forEach((b, idx) => {
+        const active = currencies[idx].id === currency.id;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      supportCryptoAddr.textContent = currency.address;
+      supportCryptoAddr.title = `${currency.symbol} (${currency.network}): ${currency.address}`;
+      supportCryptoCopy.textContent = 'Copy';
+      supportCryptoCopy.classList.remove('is-copied');
+    };
+
+    const buttons = currencies.map((currency) => {
+      const tabBtn = document.createElement('button');
+      tabBtn.type = 'button';
+      tabBtn.className = 'support-crypto-tab';
+      tabBtn.setAttribute('role', 'tab');
+      tabBtn.textContent = currency.symbol;
+      tabBtn.title = `${currency.name} (${currency.network})`;
+      supportCryptoTabs.appendChild(tabBtn);
+      return tabBtn;
+    });
+
+    buttons.forEach((b, idx) => {
+      b.onclick = () => selectCrypto(currencies[idx], buttons);
+    });
+
+    supportCryptoCopy.onclick = async () => {
+      const ok = await copyToClipboard(activeCurrency.address);
+      if (ok) {
+        supportCryptoCopy.textContent = 'Copied ✓';
+        supportCryptoCopy.classList.add('is-copied');
+        showSupportFeedback(`${activeCurrency.symbol} (${activeCurrency.network}) address copied.`);
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+          supportCryptoCopy.textContent = 'Copy';
+          supportCryptoCopy.classList.remove('is-copied');
+        }, 1600);
+      } else {
+        showSupportFeedback('Could not access clipboard.');
+      }
+    };
+
+    selectCrypto(currencies[0], buttons);
+  }
+
+  if (supportDrawerCommunity) {
+    supportDrawerCommunity.textContent = '';
+    const commItems = (cfg.community?.items || []).filter((i) => i && i.enabled !== false);
+    commItems.forEach((item) => {
+      if (item.type === 'share') {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'support-comm-chip';
+        chip.textContent = item.title;
+        chip.onclick = async () => {
+          const payload = `${item.shareText ? item.shareText + ' ' : ''}${item.url}`;
+          const ok = await copyToClipboard(payload);
+          showSupportFeedback(ok ? 'Share link copied to clipboard!' : 'Could not copy share link.');
+        };
+        supportDrawerCommunity.appendChild(chip);
+      } else if (item.type === 'social' && Array.isArray(item.links) && item.links[0]) {
+        item.links.forEach((linkSpec) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'support-comm-chip';
+          chip.textContent = linkSpec.label;
+          chip.onclick = () => chrome.tabs.create({ url: linkSpec.url });
+          supportDrawerCommunity.appendChild(chip);
+        });
+      } else if (item.url) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'support-comm-chip';
+        chip.textContent = item.title;
+        chip.onclick = () => chrome.tabs.create({ url: item.url });
+        supportDrawerCommunity.appendChild(chip);
+      }
+    });
+
+    const fullPageChip = document.createElement('button');
+    fullPageChip.type = 'button';
+    fullPageChip.className = 'support-comm-chip';
+    fullPageChip.textContent = 'More Ways →';
+    fullPageChip.onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('info.html#support') });
+    supportDrawerCommunity.appendChild(fullPageChip);
+  }
+}
+
+function setSupportDrawerOpen(open) {
+  if (!supportDrawer) return;
+  if (open) {
+    initSupportDrawer();
+    if (reportDrawer && !reportDrawer.hidden) {
+      setReportDrawerOpen(false);
+    }
+    showSupportFeedback('');
+  }
+  supportDrawer.hidden = !open;
+  if (supportBtn) supportBtn.setAttribute('aria-expanded', String(!!open));
 }
 
 function getClientPlatformInfo() {
@@ -503,6 +683,12 @@ if (otaStatusPill) {
   otaStatusPill.onclick = () => checkOta(true);
 }
 
+if (otaAlertBtn) {
+  otaAlertBtn.onclick = () => {
+    checkOta(true, true);
+  };
+}
+
 if (reportBtn) {
   reportBtn.onclick = () => setReportDrawerOpen(reportDrawer?.hidden);
 }
@@ -518,6 +704,14 @@ if (errorReportBtn) {
 
 if (reportCloseBtn) {
   reportCloseBtn.onclick = () => setReportDrawerOpen(false);
+}
+
+if (supportBtn) {
+  supportBtn.onclick = () => setSupportDrawerOpen(supportDrawer?.hidden);
+}
+
+if (supportCloseBtn) {
+  supportCloseBtn.onclick = () => setSupportDrawerOpen(false);
 }
 
 if (submitGithubReport) {
@@ -557,15 +751,22 @@ document.addEventListener('keydown', (event) => {
     setReportDrawerOpen(false);
     reportBtn?.focus();
   }
+  if (event.key === 'Escape' && supportDrawer && !supportDrawer.hidden) {
+    setSupportDrawerOpen(false);
+    supportBtn?.focus();
+  }
 });
 
 if (clearErrorsBtn) {
   clearErrorsBtn.onclick = async () => {
     try {
-      await chrome.runtime.sendMessage({ type: 'clearErrorLogs' });
-      updateErrorUi([]);
-      showReportFeedback('Error logs cleared.');
+      await chrome.storage.local.remove(['errorLogs']);
     } catch {}
+    try {
+      await chrome.runtime.sendMessage({ type: 'clearErrorLogs' });
+    } catch {}
+    updateErrorUi([]);
+    showReportFeedback('Error logs cleared.');
   };
 }
 

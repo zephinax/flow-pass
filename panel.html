@@ -23,7 +23,7 @@
       <div class="brand-text">
         <div class="brand-title-row">
           <img class="brand-logotype" src="assets/logo-type.png" alt="FlowPass" height="19" draggable="false">
-          <span class="version-badge">v1.4.1</span>
+          <span class="version-badge">v1.4.2</span>
           <span id="ota-badge" class="ota-badge" hidden>UPDATE</span>
         </div>
       </div>
@@ -152,14 +152,37 @@
     <p id="report-feedback" class="report-feedback" aria-live="polite" hidden></p>
   </section>
 
+  <!-- Support the Developer Drawer (Conditional) -->
+  <section id="support-drawer" class="card support-drawer" hidden>
+    <div class="report-header">
+      <div class="report-title-wrap">
+        <span class="support-drawer-heart" aria-hidden="true">♥</span>
+        <span class="report-title">Support FlowPass</span>
+      </div>
+      <button id="support-close-btn" class="report-close-btn" type="button" aria-label="Close support panel" title="Close">×</button>
+    </div>
+    <p id="support-drawer-note" class="support-drawer-note"></p>
+    <div id="support-drawer-financial" class="support-drawer-financial"></div>
+    <div id="support-drawer-crypto" class="support-drawer-crypto" hidden>
+      <div class="support-drawer-sublabel">Crypto Donations</div>
+      <div id="support-crypto-tabs" class="support-crypto-tabs" role="tablist"></div>
+      <div class="support-crypto-box">
+        <code id="support-crypto-addr" class="support-crypto-addr"></code>
+        <button id="support-crypto-copy" class="support-crypto-copy" type="button">Copy</button>
+      </div>
+    </div>
+    <div id="support-drawer-community" class="support-drawer-community"></div>
+    <p id="support-drawer-feedback" class="report-feedback" aria-live="polite" hidden></p>
+  </section>
+
   <!-- Footer -->
   <footer class="app-footer">
-    <div class="footer-meta">
-      <svg class="footer-shield" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+    <button id="support-btn" class="footer-support-btn" type="button" title="Support the Developer" aria-label="Support the Developer" aria-expanded="false">
+      <svg class="footer-heart" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
       </svg>
-      <span>Zero Telemetry</span>
-    </div>
+      <span>Support</span>
+    </button>
     <div class="footer-right">
       <button id="ota-status-pill" class="ota-footer-pill" type="button" title="OTA Spec: Synced (v1) — Click to refresh">
         <span id="ota-beacon" class="ota-beacon ota-beacon--synced"></span>
@@ -171,6 +194,8 @@
     </div>
   </footer>
 </main>
+<script src="ota-utils.js"></script>
+<script src="support-config.js"></script>
 <script src="error-reporter.js"></script>
 <script src="panel.js"></script>
 </body>

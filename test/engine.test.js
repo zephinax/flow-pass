@@ -161,6 +161,19 @@ assert.strictEqual(otaUtils.shouldApplyRemoteSpec({ ...otaSpec.spec, v: 3 }, loc
 assert.strictEqual(otaUtils.isExtensionCompatible('1.4.0', '1.5.0'), false, 'Extension below minExtensionVersion must be marked incompatible');
 assert.strictEqual(otaUtils.isExtensionCompatible('1.4.0', '1.3.0'), true, 'Extension meeting minExtensionVersion must be compatible');
 
+const reconciledUpgraded = otaUtils.reconcileOtaMeta(
+  { latestVersion: '1.4.1', hasNewVersion: true, requiresExtensionUpdate: true, minExtensionVersion: '1.3.0' },
+  '1.4.1'
+);
+assert.strictEqual(reconciledUpgraded.hasNewVersion, false, 'Stale hasNewVersion must clear once extension matches latestVersion');
+assert.strictEqual(reconciledUpgraded.requiresExtensionUpdate, false, 'Stale requiresExtensionUpdate must clear once extension is compatible');
+
+const reconciledOlder = otaUtils.reconcileOtaMeta(
+  { latestVersion: '1.4.1', hasNewVersion: false, minExtensionVersion: '1.3.0' },
+  '1.4.0'
+);
+assert.strictEqual(reconciledOlder.hasNewVersion, true, 'Older extension must still show update available');
+
 console.log('  ✔ OTA Specification & Utils validation passed.\n');
 
 // ---------------------------------------------------------------------------
@@ -208,5 +221,20 @@ assert.ok(report.title.includes('Schema mismatch'), 'Schema mismatch diagnostic 
 assert.ok(report.fullMarkdown.includes('Flow stopped working after update'), 'Full markdown should include user note');
 
 console.log('  ✔ Sanitization, deduplication, capping, and GitHub issue URL generation passed.\n');
+
+console.log('▶ Test Suite 5: Support Configuration Validation');
+const supportConfig = require('../support-config.js');
+assert.strictEqual(typeof supportConfig.enabled, 'boolean', 'Support config enabled flag must be boolean');
+assert.ok(supportConfig.header && supportConfig.header.title, 'Support header title is required');
+assert.ok(supportConfig.financial && supportConfig.financial.buyMeACoffee, 'Buy Me a Coffee config is required');
+assert.ok(Array.isArray(supportConfig.financial.otherMethods), 'otherMethods must be an array');
+assert.ok(supportConfig.crypto && Array.isArray(supportConfig.crypto.currencies), 'crypto.currencies must be an array');
+assert.ok(supportConfig.crypto.currencies.length > 0, 'At least one configurable crypto currency must exist');
+supportConfig.crypto.currencies.forEach((c) => {
+  assert.ok(c.id && c.symbol && c.network && c.address, 'Each crypto currency must define id, symbol, network, and address');
+});
+assert.ok(supportConfig.community && Array.isArray(supportConfig.community.items), 'community.items must be an array');
+assert.ok(supportConfig.community.items.length >= 4, 'Community section should include star, share, contribute, and feedback items');
+console.log('  ✔ Support configuration schema and extensibility validation passed.\n');
 
 console.log('🎉 ALL UNIT TESTS PASSED SUCCESSFULLY! (100% assertions verified)\n');

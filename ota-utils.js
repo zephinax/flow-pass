@@ -76,6 +76,19 @@
     return compareSemver(currentVersion, minExtensionVersion) >= 0;
   }
 
+  function reconcileOtaMeta(meta, currentVersion) {
+    if (!meta || typeof meta !== 'object') return meta;
+    const latestVersion = meta.latestVersion || currentVersion;
+    const hasNewVersion = compareSemver(latestVersion, currentVersion) > 0;
+    const compatible = isExtensionCompatible(currentVersion, meta.minExtensionVersion);
+    return {
+      ...meta,
+      latestVersion,
+      hasNewVersion: hasNewVersion || !compatible,
+      requiresExtensionUpdate: !compatible,
+    };
+  }
+
   function shouldApplyRemoteSpec(remoteSpec, currentSpec) {
     if (!isValidSpec(remoteSpec)) return false;
     const remoteVer = Number(remoteSpec.v) || 1;
@@ -92,6 +105,7 @@
     sanitizeReleaseUrl,
     selectActiveSpec,
     isExtensionCompatible,
+    reconcileOtaMeta,
     shouldApplyRemoteSpec,
   };
 
