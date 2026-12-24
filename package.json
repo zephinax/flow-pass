@@ -1,6 +1,6 @@
 {
   "name": "flowpass",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Autonomous client-side region adaptation extension for Google Flow.",
   "private": true,
   "scripts": {

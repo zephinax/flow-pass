@@ -152,7 +152,12 @@ function formatRelativeTime(ts) {
   return `${Math.floor(diffHours / 24)}d ago`;
 }
 
-const PANEL_CURRENT_VERSION = chrome.runtime?.getManifest?.()?.version || '1.4.1';
+const PANEL_CURRENT_VERSION = chrome.runtime?.getManifest?.()?.version || '1.4.2';
+
+const versionBadgeEl = document.querySelector('.version-badge');
+if (versionBadgeEl) {
+  versionBadgeEl.textContent = `v${PANEL_CURRENT_VERSION}`;
+}
 
 function reconcileFrontendMeta(meta) {
   if (!meta || typeof meta !== 'object') return meta;
